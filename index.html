@@ -1991,8 +1991,8 @@ function calcStreaks(src) {
   if(curTP>0&&(!best||curTP>best.count)) best={count:curTP,from:curTPStart,to:days[days.length-1]};
   if(curSL>0&&(!worst||curSL>worst.count)) worst={count:curSL,from:curSLStart,to:days[days.length-1]};
 
-  if(best) best.label=fmtDate(best.from)+(best.from!==best.to?' → '+fmtDate(best.to):'');
-  if(worst) worst.label=fmtDate(worst.from)+(worst.from!==worst.to?' → '+fmtDate(worst.to):'');
+  if(best) best.label=fmtDate(best.from)+(fmtDate(best.from)!==fmtDate(best.to)?' → '+fmtDate(best.to):'');
+  if(worst) worst.label=fmtDate(worst.from)+(fmtDate(worst.from)!==fmtDate(worst.to)?' → '+fmtDate(worst.to):'');
   return {best,worst};
 }
 
@@ -4273,6 +4273,7 @@ function removeAvatar(){
 .inv-pago-row input { background:var(--inv-surface2); border:1px solid var(--inv-border2); border-radius:6px; color:var(--inv-text); font:inherit; font-size:16px; padding:4px 6px; min-width:0; color-scheme:dark; }
 .inv-pago-row input[type=date] { flex:1; }
 .inv-pago-row input[type=number] { width:90px; }
+.inv-pago-row select.inv-pago-cur { flex-shrink:0; background:var(--inv-surface2); border:1px solid var(--inv-border2); border-radius:6px; color:var(--inv-text); font:inherit; font-size:16px; padding:4px 6px; color-scheme:dark; }
 .inv-pago-ok { color:var(--inv-green)!important; }
 .inv-pagos-note { font-size:11px; color:var(--inv-text3); margin-top:6px; }
 @media(max-width:700px){ .inv-chart{padding:14px 12px 10px;} .inv-kpi-v{font-size:14px;} .inv-kpi{padding:8px 9px;} }
@@ -4481,6 +4482,7 @@ function removeAvatar(){
       <div class="inv-field"><label for="invEAmount" id="invEAmountLbl">Importe (€)</label><input type="number" id="invEAmount" placeholder="" step="0.01" min="0" inputmode="decimal" oninput="invUpdateEntryPreview()"></div>
       <div class="inv-field"><label for="invEQty">Cantidad</label><input type="number" id="invEQty" placeholder="1" min="1" value="1" inputmode="numeric" oninput="invUpdateEntryPreview()"></div>
     </div>
+    <div class="inv-field"><label for="invECur">Moneda del pago</label><select id="invECur" onchange="invUpdateEntryPreview()"><option value="USD">$ Dólares</option><option value="EUR">€ Euros</option></select></div>
     <div class="inv-field"><label for="invEDate">Fecha del pago 📅</label><input type="date" id="invEDate" style="color-scheme:dark;"></div>
     <div style="background:var(--inv-surface2);border:1px solid var(--inv-border);border-radius:var(--inv-radius-sm);padding:10px 14px;font-size:13px;color:var(--inv-text);margin-bottom:14px;">
       Añade: <span id="invEPreview" style="color:var(--inv-red);font-weight:600;">0,00 €</span>
@@ -4623,9 +4625,16 @@ function _invTakeSnapshot() {
 }
 function _invRevert() {
   if(!_invSnapshot) return;
+  const _edId = invPEditingId, _edBefore = _edId !== null ? JSON.stringify(invPerdidas.find(p => p.id === _edId) || null) : null;
   invPerdidas=_invSnapshot.perdidas; invPcats=_invSnapshot.pcats; invPNextId=_invSnapshot.pnid;
   invGanancias=_invSnapshot.ganancias; invGcats=_invSnapshot.gcats; invGNextId=_invSnapshot.gnid;
   _invSnapshot=null;
+  // Un revert asíncrono (fallo de red) llega después de invAfterPagoChange: si el modal "Editar pérdida" sigue abierto
+  // sobre la pérdida revertida, su importe y su lista de pagos quedarían con el cambio fallido y "Guardar" lo volvería a subir.
+  if (_edId !== null && invPEditingId === _edId && document.getElementById('invPerdidasModal').classList.contains('open')) {
+    const _it = invPerdidas.find(p => p.id === _edId);
+    if (_it && JSON.stringify(_it) !== _edBefore) { document.getElementById('invPAmount').value = _it.amount; invRenderPagosList(); }
+  }
   _invDirty=false; // permitir que el próximo invLoadFromSupabase cargue datos frescos
   setTimeout(() => { renderMonthTable(); renderCalendar(); }, 0); // reflejar el revert en la columna/botón de retiros
 }
@@ -4719,11 +4728,13 @@ function invRateOn(date) {
 function invConv(v, from, date) { v = v || 0; if (from === invCur) return v; const r = invRateOn(date); return from === 'USD' ? v * r : v / r; }
 function invIsUsdP(p) { const c = invPcats.find(x => x.id === p.cat); return !!c && String(c.label||'').trim().toLowerCase() === 'trading'; }
 function invCurOfP(p) { return invIsUsdP(p) ? 'USD' : 'EUR'; }
-function invPagoVal(p, x) { return invConv(x.amount, invCurOfP(p), x.date); }
+// Moneda en la que se hizo un pago concreto: la elegida al registrarlo o, si no se indicó, la de su pérdida
+function invPagoCur(p, x) { return x && (x.cur === 'EUR' || x.cur === 'USD') ? x.cur : invCurOfP(p); }
+function invPagoVal(p, x) { return invConv(x.amount, invPagoCur(p, x), x.date); }
 function invPVal(p) {
   const cur = invCurOfP(p), pagos = Array.isArray(p.pagos) ? p.pagos : [];
   const rest = Math.max(0, (p.amount||0) - invPagosSum(p));
-  return pagos.reduce((s,x) => s + invConv(x.amount, cur, x.date), 0) + invConv(rest, cur, null);
+  return pagos.reduce((s,x) => s + invConv(x.amount, invPagoCur(p, x), x.date), 0) + invConv(rest, cur, null);
 }
 function invGVal(g) { return invConv(g.amount, 'EUR', g.date || null); }
 function invSetCur(c) {
@@ -5167,7 +5178,7 @@ function invExportCsv() {
   };
   invPerdidas.forEach(p => {
     const cur = invCurOfP(p), cat = catL(invPcats, p.cat);
-    (Array.isArray(p.pagos) ? [...p.pagos].sort((a,b) => (a.date||'').localeCompare(b.date||'')) : []).forEach(x => line('Pérdida', cat, p.name, x.date, x.amount||0, cur));
+    (Array.isArray(p.pagos) ? [...p.pagos].sort((a,b) => (a.date||'').localeCompare(b.date||'')) : []).forEach(x => line('Pérdida', cat, p.name, x.date, x.amount||0, invPagoCur(p, x)));
     const rest = Math.round(((p.amount||0) - invPagosSum(p))*100)/100;
     if (rest > 0.004) line('Pérdida', cat, p.name, null, rest, cur);
   });
@@ -5321,7 +5332,11 @@ function invPopulatePCatSelect(sel) {
 }
 // Cada pérdida puede llevar `pagos: [{id,date,amount}]`. `amount` sigue siendo el total;
 // lo que no está cubierto por pagos con fecha (amount − suma de pagos) cuenta como "sin fecha".
-function invPagosSum(item) { return Math.round((Array.isArray(item.pagos) ? item.pagos : []).reduce((s,x) => s+(x.amount||0), 0)*100)/100; }
+// `amount` (el importe de la pérdida) está en la moneda de la pérdida: solo cuentan aquí los pagos hechos en esa moneda.
+// Los pagos en la otra moneda se guardan con su importe exacto y se suman aparte (invPVal), sin conversión fija.
+function invPagosSum(item) { const c = invCurOfP(item); return Math.round((Array.isArray(item.pagos) ? item.pagos : []).filter(x => invPagoCur(item, x) === c).reduce((s,x) => s+(x.amount||0), 0)*100)/100; }
+function invPagosOtherSum(item) { const c = invCurOfP(item); return Math.round((Array.isArray(item.pagos) ? item.pagos : []).filter(x => invPagoCur(item, x) !== c).reduce((s,x) => s+(x.amount||0), 0)*100)/100; }
+function invCurSelectHtml(id, sel, label) { return `<select id="${id}" class="inv-pago-cur" aria-label="${label}"><option value="USD"${sel==='USD'?' selected':''}>$</option><option value="EUR"${sel==='EUR'?' selected':''}>€</option></select>`; }
 function invTodayStr() { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function invNewPagoId() { return 'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6); }
 function invOpenPerdidasModal(id) {
@@ -5380,18 +5395,22 @@ function invRenderPagosList() {
   if (!item || (!Array.isArray(item.pagos) && !invIsUsdP(item))) { wrap.style.display = 'none'; return; }
   if (!Array.isArray(item.pagos)) item.pagos = [];
   wrap.style.display = '';
-  const cur = invCurOfP(item), other = cur === 'USD' ? 'EUR' : 'USD';
-  const conv = x => { const r = invRateOn(x.date); return cur === 'USD' ? (x.amount||0) * r : (x.amount||0) / r; };
+  const cur = invCurOfP(item);
+  // Cada pago se muestra en la moneda en que se pagó y, debajo, su equivalente en la otra (cambio BCE de ese día)
+  const conv = x => { const xc = invPagoCur(item, x), r = invRateOn(x.date); return xc === 'USD' ? (x.amount||0) * r : (x.amount||0) / r; };
   const pagos = [...item.pagos].sort((a,b) => (b.date||'').localeCompare(a.date||''));
   document.getElementById('invPPagosCount').textContent = '(' + pagos.length + ')';
   const list = document.getElementById('invPPagosList');
-  list.innerHTML = pagos.length ? pagos.map(x => x.id === invPagoEditing
-    ? `<div class="inv-pago-row"><input type="date" id="invPagoEdDate" value="${invEsc(x.date||'')}" aria-label="Fecha del pago"/><input type="number" id="invPagoEdAmt" step="0.01" min="0" inputmode="decimal" value="${x.amount}" aria-label="Importe del pago"/><button type="button" class="inv-icon-btn inv-pago-ok" onclick="invAskSavePago('${invEsc(x.id)}')" title="Guardar" aria-label="Guardar pago">✓</button><button type="button" class="inv-icon-btn" onclick="invCancelEditPago()" title="Cancelar" aria-label="Cancelar edición">↺</button></div>`
-    : `<div class="inv-pago-row"><span class="inv-pago-date">📅 ${invFmtDate(x.date)}</span><span class="inv-pago-amt">${invFmtMoney(x.amount||0, cur)}<small class="inv-pago-conv">≈ ${invFmtMoney(conv(x), other)}</small></span><button type="button" class="inv-icon-btn" onclick="invEditPago('${invEsc(x.id)}')" title="Editar" aria-label="Editar pago">✎</button><button type="button" class="inv-icon-btn del" onclick="invAskDeletePago('${invEsc(x.id)}')" title="Eliminar" aria-label="Eliminar pago">✕</button></div>`
-  ).join('') : '<div class="inv-pagos-note" style="padding:10px;">Sin pagos con fecha</div>';
-  list.innerHTML += `<div class="inv-pago-row inv-pago-add"><input type="date" id="invPagoNewDate" value="${invTodayStr()}" aria-label="Fecha del nuevo pago"/><input type="number" id="invPagoNewAmt" step="0.01" min="0" inputmode="decimal" placeholder="${cur === 'USD' ? '$' : '€'}" aria-label="Importe del nuevo pago"/><button type="button" class="inv-pago-add-btn" onclick="invAddPago()">+ Añadir pago</button></div>`;
+  list.innerHTML = pagos.length ? pagos.map(x => { const xc = invPagoCur(item, x); return x.id === invPagoEditing
+    ? `<div class="inv-pago-row"><input type="date" id="invPagoEdDate" value="${invEsc(x.date||'')}" aria-label="Fecha del pago"/><input type="number" id="invPagoEdAmt" step="0.01" min="0" inputmode="decimal" value="${x.amount}" aria-label="Importe del pago"/>${invCurSelectHtml('invPagoEdCur', xc, 'Moneda del pago')}<button type="button" class="inv-icon-btn inv-pago-ok" onclick="invAskSavePago('${invEsc(x.id)}')" title="Guardar" aria-label="Guardar pago">✓</button><button type="button" class="inv-icon-btn" onclick="invCancelEditPago()" title="Cancelar" aria-label="Cancelar edición">↺</button></div>`
+    : `<div class="inv-pago-row"><span class="inv-pago-date">📅 ${invFmtDate(x.date)}</span><span class="inv-pago-amt">${invFmtMoney(x.amount||0, xc)}<small class="inv-pago-conv">≈ ${invFmtMoney(conv(x), xc === 'USD' ? 'EUR' : 'USD')}</small></span><button type="button" class="inv-icon-btn" onclick="invEditPago('${invEsc(x.id)}')" title="Editar" aria-label="Editar pago">✎</button><button type="button" class="inv-icon-btn del" onclick="invAskDeletePago('${invEsc(x.id)}')" title="Eliminar" aria-label="Eliminar pago">✕</button></div>`;
+  }).join('') : '<div class="inv-pagos-note" style="padding:10px;">Sin pagos con fecha</div>';
+  list.innerHTML += `<div class="inv-pago-row inv-pago-add"><input type="date" id="invPagoNewDate" value="${invTodayStr()}" aria-label="Fecha del nuevo pago"/><input type="number" id="invPagoNewAmt" step="0.01" min="0" inputmode="decimal" placeholder="Importe" aria-label="Importe del nuevo pago"/>${invCurSelectHtml('invPagoNewCur', cur, 'Moneda del nuevo pago')}<button type="button" class="inv-pago-add-btn" onclick="invAddPago()">+ Añadir pago</button></div>`;
   const sinFecha = Math.round(((item.amount||0) - invPagosSum(item))*100)/100;
-  document.getElementById('invPPagosNote').textContent = (sinFecha > 0.004 ? `${invFmtMoney(sinFecha, cur)} del total no tienen fecha. ` : '') + (cur === 'USD' ? 'Importes en dólares; la conversión usa el cambio del BCE de cada día.' : '');
+  const otherSum = invPagosOtherSum(item), other = cur === 'USD' ? 'EUR' : 'USD';
+  document.getElementById('invPPagosNote').textContent = (sinFecha > 0.004 ? `${invFmtMoney(sinFecha, cur)} del total no tienen fecha. ` : '')
+    + (otherSum > 0.004 ? `Pagado además en ${other === 'EUR' ? 'euros' : 'dólares'}: ${invFmtMoney(otherSum, other)} (no incluido en el importe en ${cur === 'USD' ? '$' : '€'} de arriba). ` : '')
+    + 'Cada pago se guarda en la moneda en que lo hiciste; la conversión usa el cambio del BCE de cada día.';
 }
 function invAddPago() {
   const date = document.getElementById('invPagoNewDate').value;
@@ -5399,8 +5418,11 @@ function invAddPago() {
   if (!date) { document.getElementById('invPagoNewDate').focus(); return; }
   if (!(amount > 0)) { document.getElementById('invPagoNewAmt').focus(); return; }
   const itemId = invPEditingId;
+  const it0 = invPerdidas.find(p => p.id === itemId); if (!it0) return;
+  const pc = document.getElementById('invPagoNewCur')?.value === 'EUR' ? 'EUR' : 'USD';
+  const same = pc === invCurOfP(it0); // solo los pagos en la moneda de la pérdida suman a su importe
   _invTakeSnapshot();
-  invPerdidas = invPerdidas.map(p => p.id !== itemId ? p : { ...p, amount: Math.round(((p.amount||0) + amount)*100)/100, pagos: [...(Array.isArray(p.pagos) ? p.pagos : []), { id: invNewPagoId(), date, amount }] });
+  invPerdidas = invPerdidas.map(p => p.id !== itemId ? p : { ...p, amount: same ? Math.round(((p.amount||0) + amount)*100)/100 : (p.amount||0), pagos: [...(Array.isArray(p.pagos) ? p.pagos : []), { id: invNewPagoId(), date, amount, cur: pc }] });
   invPersist(); invAfterPagoChange(itemId);
 }
 function invEditPago(pid) { invPagoEditing = pid; invRenderPagosList(); setTimeout(() => document.getElementById('invPagoEdAmt')?.focus(), 30); }
@@ -5421,21 +5443,25 @@ function invAskSavePago(pid) {
   if (!date) { document.getElementById('invPagoEdDate').focus(); return; }
   if (!(amount > 0)) { document.getElementById('invPagoEdAmt').focus(); return; }
   const itemId = invPEditingId;
-  invOpenConfirmPago('¿Guardar cambios?', `El pago quedará en ${invFmtMoney(amount, invCurOfP(invPerdidas.find(p => p.id === itemId)||{}))} con fecha ${invFmtDate(date)}.`, 'Guardar', () => {
+  const pc = document.getElementById('invPagoEdCur')?.value === 'EUR' ? 'EUR' : 'USD';
+  invOpenConfirmPago('¿Guardar cambios?', `El pago quedará en ${invFmtMoney(amount, pc)} con fecha ${invFmtDate(date)}.`, 'Guardar', () => {
     const it = invPerdidas.find(p => p.id === itemId); if (!it) return;
     const old = (it.pagos||[]).find(x => x.id === pid); if (!old) return;
+    const ic = invCurOfP(it);
+    const oldIn = invPagoCur(it, old) === ic ? (old.amount||0) : 0, newIn = pc === ic ? amount : 0; // solo la moneda de la pérdida afecta a su importe
     _invTakeSnapshot();
-    invPerdidas = invPerdidas.map(p => p.id !== itemId ? p : { ...p, amount: Math.round(((p.amount||0) - (old.amount||0) + amount)*100)/100, pagos: p.pagos.map(x => x.id === pid ? { ...x, date, amount } : x) });
+    invPerdidas = invPerdidas.map(p => p.id !== itemId ? p : { ...p, amount: Math.max(0, Math.round(((p.amount||0) - oldIn + newIn)*100)/100), pagos: p.pagos.map(x => x.id === pid ? { ...x, date, amount, cur: pc } : x) });
     invPagoEditing = null; invPersist(); invAfterPagoChange(itemId);
   });
 }
 function invAskDeletePago(pid) {
   const itemId = invPEditingId;
   const it = invPerdidas.find(p => p.id === itemId); const x = it && (it.pagos||[]).find(q => q.id === pid); if (!x) return;
-  invOpenConfirmPago('¿Eliminar pago?', `Se eliminará el pago de ${invFmtMoney(x.amount||0, invCurOfP(it))} del ${invFmtDate(x.date)} y se restará del total.`, 'Eliminar', () => {
+  invOpenConfirmPago('¿Eliminar pago?', `Se eliminará el pago de ${invFmtMoney(x.amount||0, invPagoCur(it, x))} del ${invFmtDate(x.date)} y se restará del total.`, 'Eliminar', () => {
     const it2 = invPerdidas.find(p => p.id === itemId); const old = it2 && (it2.pagos||[]).find(q => q.id === pid); if (!old) return;
+    const oldIn = invPagoCur(it2, old) === invCurOfP(it2) ? (old.amount||0) : 0;
     _invTakeSnapshot();
-    invPerdidas = invPerdidas.map(p => p.id !== itemId ? p : { ...p, amount: Math.max(0, Math.round(((p.amount||0) - (old.amount||0))*100)/100), pagos: p.pagos.filter(q => q.id !== pid) });
+    invPerdidas = invPerdidas.map(p => p.id !== itemId ? p : { ...p, amount: Math.max(0, Math.round(((p.amount||0) - oldIn)*100)/100), pagos: p.pagos.filter(q => q.id !== pid) });
     invPersist(); invAfterPagoChange(itemId);
   });
 }
@@ -5472,9 +5498,10 @@ function invOpenEntryModal(id) {
   document.getElementById('invEQty').value = '1';
   document.getElementById('invEPreview').textContent = '0,00 €';
   invEntryCur = invCurOfP(item);
+  document.getElementById('invECur').value = invEntryCur; // por defecto, la moneda de la pérdida ($ en Trading)
   document.getElementById('invEAmountLbl').textContent = invEntryCur === 'USD' ? 'Importe ($)' : 'Importe (€)';
   document.getElementById('invEPreview').textContent = invFmtMoney(0, invEntryCur);
-  document.getElementById('invETotalPreview').textContent = invFmtMoney(item.amount||0, invEntryCur);
+  document.getElementById('invETotalPreview').textContent = invFmt(invPVal(item));
   document.getElementById('invEDate').value = invTodayStr();
   document.getElementById('invEntryModal').classList.add('open');
   setTimeout(() => document.getElementById('invEAmount').focus(), 50);
@@ -5484,17 +5511,24 @@ function invUpdateEntryPreview() {
   const amt = parseFloat(document.getElementById('invEAmount').value)||0;
   const qty = Math.max(1, parseInt(document.getElementById('invEQty').value)||1);
   const item = invPerdidas.find(p => p.id===invEntryTargetId);
-  document.getElementById('invEPreview').textContent = invFmtMoney(amt*qty, invEntryCur);
-  document.getElementById('invETotalPreview').textContent = invFmtMoney((item?item.amount:0)+amt*qty, invEntryCur);
+  const pc = document.getElementById('invECur').value === 'EUR' ? 'EUR' : 'USD';
+  document.getElementById('invEAmountLbl').textContent = pc === 'USD' ? 'Importe ($)' : 'Importe (€)';
+  document.getElementById('invEPreview').textContent = invFmtMoney(amt*qty, pc);
+  // Total de la pérdida tras añadir, en la moneda de visualización (convertido con el cambio del día elegido)
+  const date = document.getElementById('invEDate').value || invTodayStr();
+  document.getElementById('invETotalPreview').textContent = invFmt((item ? invPVal(item) : 0) + invConv(amt*qty, pc, date));
 }
 function invConfirmAddEntry() {
   const amt = parseFloat(document.getElementById('invEAmount').value)||0;
   const qty = Math.max(1, parseInt(document.getElementById('invEQty').value)||1);
   if (!amt) { document.getElementById('invEAmount').focus(); return; }
+  const it0 = invPerdidas.find(p => p.id===invEntryTargetId); if (!it0) return;
+  const pc = document.getElementById('invECur').value === 'EUR' ? 'EUR' : 'USD';
+  const same = pc === invCurOfP(it0); // solo los pagos en la moneda de la pérdida suman a su importe
   _invTakeSnapshot();
   const date = document.getElementById('invEDate').value || invTodayStr();
-  const nuevos = Array.from({ length: qty }, () => ({ id: invNewPagoId(), date, amount: amt })); // cada unidad es un pago con su fecha
-  invPerdidas = invPerdidas.map(p => p.id===invEntryTargetId ? {...p, amount:Math.round(((p.amount||0)+amt*qty)*100)/100, pagos:[...(Array.isArray(p.pagos)?p.pagos:[]), ...nuevos]} : p);
+  const nuevos = Array.from({ length: qty }, () => ({ id: invNewPagoId(), date, amount: amt, cur: pc })); // cada unidad es un pago con su fecha
+  invPerdidas = invPerdidas.map(p => p.id===invEntryTargetId ? {...p, amount: same ? Math.round(((p.amount||0)+amt*qty)*100)/100 : (p.amount||0), pagos:[...(Array.isArray(p.pagos)?p.pagos:[]), ...nuevos]} : p);
   invCloseEntryModal(); invPersist();
 }
 
