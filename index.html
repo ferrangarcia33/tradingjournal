@@ -4483,7 +4483,7 @@ function removeAvatar(){
       <div class="inv-field"><label for="invEQty">Cantidad</label><input type="number" id="invEQty" placeholder="1" min="1" value="1" inputmode="numeric" oninput="invUpdateEntryPreview()"></div>
     </div>
     <div class="inv-field"><label for="invECur">Moneda del pago</label><select id="invECur" onchange="invUpdateEntryPreview()"><option value="USD">$ Dólares</option><option value="EUR">€ Euros</option></select></div>
-    <div class="inv-field"><label for="invEDate">Fecha del pago 📅</label><input type="date" id="invEDate" style="color-scheme:dark;"></div>
+    <div class="inv-field"><label for="invEDate">Fecha del pago 📅</label><input type="date" id="invEDate" style="color-scheme:dark;" onchange="invUpdateEntryPreview()"></div>
     <div style="background:var(--inv-surface2);border:1px solid var(--inv-border);border-radius:var(--inv-radius-sm);padding:10px 14px;font-size:13px;color:var(--inv-text);margin-bottom:14px;">
       Añade: <span id="invEPreview" style="color:var(--inv-red);font-weight:600;">0,00 €</span>
       &nbsp;→&nbsp; Total: <span id="invETotalPreview" style="color:var(--inv-red);font-weight:600;">0,00 €</span>
@@ -5521,7 +5521,7 @@ function invUpdateEntryPreview() {
 function invConfirmAddEntry() {
   const amt = parseFloat(document.getElementById('invEAmount').value)||0;
   const qty = Math.max(1, parseInt(document.getElementById('invEQty').value)||1);
-  if (!amt) { document.getElementById('invEAmount').focus(); return; }
+  if (!(amt > 0)) { document.getElementById('invEAmount').focus(); return; }
   const it0 = invPerdidas.find(p => p.id===invEntryTargetId); if (!it0) return;
   const pc = document.getElementById('invECur').value === 'EUR' ? 'EUR' : 'USD';
   const same = pc === invCurOfP(it0); // solo los pagos en la moneda de la pérdida suman a su importe
