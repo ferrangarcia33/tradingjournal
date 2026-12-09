@@ -1231,6 +1231,7 @@ async function doLogout() {
   CONDITIONS = ['Dol claro','Liquidity Sweep / SMT','Reacción a FVG','IFVG','CISD'];
   invPerdidas = []; invPcats = JSON.parse(JSON.stringify(INV_DEF_PCATS)); invPNextId = 1;
   invGanancias = []; invGcats = JSON.parse(JSON.stringify(INV_DEF_GCATS)); invGNextId = 1;
+  _invSnapshot = null; _invDirty = false; // un guardado de Pérdidas/Ganancias aún en vuelo no debe revertir (restaurar) los datos del usuario saliente ni bloquear la carga del siguiente
   // Cerrar las capas fijas que viven fuera de .app: ocultar .app no las oculta y quedarían sobre la pantalla de login
   const _mDetP=document.getElementById('mDetallesExtra'); if(_mDetP) _mDetP.style.display='none';
   const _mDetBd=document.getElementById('mDetallesBackdrop'); if(_mDetBd) _mDetBd.style.display='none';
@@ -2194,7 +2195,7 @@ function renderMonthTable() {
     const cb=cierre?`<span class="badge ${cierre}">${cierre==='pos'?'Positivo':cierre==='neg'?'Negativo':'Neutro'}</span>`:'<span style="color:#2a2a2a;">—</span>';
     const pb=cierre?`<span style="font-weight:500;color:${pnl>0?'#4caf50':pnl<0?'#e53935':'#2196f3'}">${pnl>0?'+$':pnl<0?'-$':'$'}${Math.abs(pnl).toFixed(0)}</span>`:'<span style="color:#2a2a2a;">—</span>';
     const prefix=`${YEAR}-${pad(m)}-`;
-    const tot=invGanancias.filter(g=>g.cat===INV_RETIRO_CAT&&g.date&&g.date.startsWith(prefix)).reduce((s,g)=>s+(g.amount||0),0);
+    const tot=invGanancias.filter(g=>g.cat===INV_RETIRO_CAT&&g.date&&g.date.startsWith(prefix)).reduce((s,g)=>s+invGEur(g),0);
     const retColor=_mostrarRetiros?(tot>0?'#4caf50':'#333'):'transparent';
     const retText=tot>0?invFmtEur(tot):'—';
     tr.innerHTML=`<td class="month-name">${MONTHS[m-1]}${tag}</td><td>${cb}</td><td style="text-align:right;">${pb}</td><td class="retiros-cell" data-pos="${tot>0?1:0}" style="font-size:12px;font-weight:500;color:${retColor};text-align:right;padding-right:8px;">${retText}</td>`;
@@ -2202,7 +2203,7 @@ function renderMonthTable() {
   }
   const posEl=document.getElementById('mStatPos'); if(posEl) posEl.textContent=pos;
   const negEl=document.getElementById('mStatNeg'); if(negEl) negEl.textContent=neg;
-  const totalRetiros=invGanancias.filter(g=>g.cat===INV_RETIRO_CAT&&g.date&&g.date.startsWith(String(YEAR))).reduce((s,g)=>s+(g.amount||0),0);
+  const totalRetiros=invGanancias.filter(g=>g.cat===INV_RETIRO_CAT&&g.date&&g.date.startsWith(String(YEAR))).reduce((s,g)=>s+invGEur(g),0);
   const totalEl=document.getElementById('retirosTotal'); if(totalEl) totalEl.textContent='Total retiros: '+invFmtEur(totalRetiros);
   updateAllStats();
 }
@@ -2329,8 +2330,8 @@ function renderCalendar(){
   }
 }
 let _calYearNavBusy=false; // cambio de año en curso desde las flechas del calendario: hasta que _go() lo aplique, YEAR/calMonth aún son los antiguos
-function calPrev(){ if(calMonth===0){ if(_calYearNavBusy) return; _calYearNavBusy=true; const _go=()=>{ _calYearNavBusy=false; YEAR--; galleryYear=YEAR; calMonth=11; if(sb&&currentUser){loadJournalSupabase();}else if(_isGuest()){journal=_guestLoadJournal(YEAR);_syncYearLabels();renderAll();}else{journal={};_syncYearLabels();renderAll();} }; if(_dayFormM||_dayFormD){ closeDayForm().then(()=>flushPendingSaves().catch(()=>{}).finally(_go)); } else { flushPendingSaves().catch(()=>{}).finally(_go); } } else { calMonth--; renderCalendar(); } }
-function calNext(){ if(calMonth===11){ if(_calYearNavBusy) return; _calYearNavBusy=true; const _go=()=>{ _calYearNavBusy=false; YEAR++; galleryYear=YEAR; calMonth=0; if(sb&&currentUser){loadJournalSupabase();}else if(_isGuest()){journal=_guestLoadJournal(YEAR);_syncYearLabels();renderAll();}else{journal={};_syncYearLabels();renderAll();} }; if(_dayFormM||_dayFormD){ closeDayForm().then(()=>flushPendingSaves().catch(()=>{}).finally(_go)); } else { flushPendingSaves().catch(()=>{}).finally(_go); } } else { calMonth++; renderCalendar(); } }
+function calPrev(){ if(calMonth===0){ if(_calYearNavBusy) return; _calYearNavBusy=true; const _go=()=>{ _calYearNavBusy=false; YEAR--; galleryYear=YEAR; calMonth=11; if(sb&&currentUser){renderCalendar();loadJournalSupabase();}else if(_isGuest()){journal=_guestLoadJournal(YEAR);_syncYearLabels();renderAll();}else{journal={};_syncYearLabels();renderAll();} }; if(_dayFormM||_dayFormD){ closeDayForm().then(()=>flushPendingSaves().catch(()=>{}).finally(_go)); } else { flushPendingSaves().catch(()=>{}).finally(_go); } } else { calMonth--; renderCalendar(); } }
+function calNext(){ if(calMonth===11){ if(_calYearNavBusy) return; _calYearNavBusy=true; const _go=()=>{ _calYearNavBusy=false; YEAR++; galleryYear=YEAR; calMonth=0; if(sb&&currentUser){renderCalendar();loadJournalSupabase();}else if(_isGuest()){journal=_guestLoadJournal(YEAR);_syncYearLabels();renderAll();}else{journal={};_syncYearLabels();renderAll();} }; if(_dayFormM||_dayFormD){ closeDayForm().then(()=>flushPendingSaves().catch(()=>{}).finally(_go)); } else { flushPendingSaves().catch(()=>{}).finally(_go); } } else { calMonth++; renderCalendar(); } }
 function _syncYearLabels(){ const c=YEAR===TODAY_YEAR?'#4caf50':'#aaa'; const l1=document.getElementById('yearNavLabel'); if(l1){l1.textContent=YEAR;l1.style.color=c;} const l2=document.getElementById('calYearLabel'); if(l2){l2.textContent=YEAR;l2.style.color=c;} const l3=document.getElementById('galleryYearLabel'); if(l3){l3.textContent=galleryYear;l3.style.color=galleryYear===TODAY_YEAR?'#4caf50':'#aaa';} document.title='Trading Journal'; }
 function calYearPrev(){ const _go=()=>{YEAR--;galleryYear=YEAR;if(sb&&currentUser){loadJournalSupabase();}else if(_isGuest()){journal=_guestLoadJournal(YEAR);_syncYearLabels();renderAll();}else{journal={};_syncYearLabels();renderAll();}}; if(_dayFormM||_dayFormD){ closeDayForm().then(()=>flushPendingSaves().catch(()=>{}).finally(_go)); } else { flushPendingSaves().catch(()=>{}).finally(_go); } }
 function calYearNext(){ const _go=()=>{YEAR++;galleryYear=YEAR;if(sb&&currentUser){loadJournalSupabase();}else if(_isGuest()){journal=_guestLoadJournal(YEAR);_syncYearLabels();renderAll();}else{journal={};_syncYearLabels();renderAll();}}; if(_dayFormM||_dayFormD){ closeDayForm().then(()=>flushPendingSaves().catch(()=>{}).finally(_go)); } else { flushPendingSaves().catch(()=>{}).finally(_go); } }
@@ -4502,9 +4503,10 @@ function removeAvatar(){
     <div class="inv-field" id="invGNameWrap"><label for="invGName">Descripción</label><input type="text" id="invGName" placeholder=""></div>
     <div class="inv-field" id="invGEmpresaWrap" style="display:none;"><label for="invGEmpresa">Empresa</label><div style="display:flex;gap:8px;align-items:stretch;"><select id="invGEmpresa" onchange="invOnEmpresaChange()" style="flex:1;min-width:0;"></select><button type="button" id="invGEmpresaDel" class="inv-emp-del" onclick="invAskDeleteEmpresa()" aria-label="Eliminar esta empresa de la lista" title="Eliminar esta empresa de la lista">🗑</button></div><input type="text" id="invGEmpresaNew" placeholder="Nombre de la empresa" aria-label="Nombre de la nueva empresa" style="display:none;margin-top:8px;"></div>
     <div class="inv-two-col">
-      <div class="inv-field"><label for="invGAmount">Importe (€)</label><input type="number" id="invGAmount" placeholder="" step="0.01" min="0" inputmode="decimal" oninput="invUpdateGananciaPreview()"></div>
+      <div class="inv-field"><label for="invGAmount" id="invGAmountLbl">Importe (€)</label><input type="number" id="invGAmount" placeholder="" step="0.01" min="0" inputmode="decimal" oninput="invUpdateGananciaPreview()"></div>
       <div class="inv-field"><label for="invGMultiplier">Multiplicador</label><input type="number" id="invGMultiplier" value="1" min="1" step="1" inputmode="numeric" oninput="invUpdateGananciaPreview()"></div>
     </div>
+    <div class="inv-field"><label for="invGCur">Moneda del cobro</label><select id="invGCur" onchange="invUpdateGananciaPreview()"><option value="EUR">€ Euros</option><option value="USD">$ Dólares</option></select></div>
     <div id="invGPreviewRow" style="display:none;background:var(--inv-surface2);border:1px solid var(--inv-border);border-radius:var(--inv-radius-sm);padding:9px 14px;font-size:13px;color:var(--inv-text);margin-bottom:14px;">
       Total: <span id="invGPreview" style="color:var(--inv-green);font-weight:600;">0,00 €</span>
     </div>
@@ -4736,7 +4738,9 @@ function invPVal(p) {
   const rest = Math.max(0, (p.amount||0) - invPagosSum(p));
   return pagos.reduce((s,x) => s + invConv(x.amount, invPagoCur(p, x), x.date), 0) + invConv(rest, cur, null);
 }
-function invGVal(g) { return invConv(g.amount, 'EUR', g.date || null); }
+function invGCur(g) { return g && g.cur === 'USD' ? 'USD' : 'EUR'; } // moneda en que se cobró (las antiguas, sin campo, son EUR)
+function invGVal(g) { return invConv(g.amount, invGCur(g), g.date || null); }
+function invGEur(g) { const a = g.amount || 0; return invGCur(g) === 'USD' ? a * invRateOn(g.date || null) : a; } // importe en € (columna/modal de retiros)
 function invSetCur(c) {
   invCur = c === 'USD' ? 'USD' : 'EUR';
   try { localStorage.setItem('inv_cur', invCur); } catch(e) {}
@@ -5182,7 +5186,7 @@ function invExportCsv() {
     const rest = Math.round(((p.amount||0) - invPagosSum(p))*100)/100;
     if (rest > 0.004) line('Pérdida', cat, p.name, null, rest, cur);
   });
-  invGanancias.forEach(g => line('Ganancia', catL(invGcats, g.cat), g.name, g.date, g.amount||0, 'EUR'));
+  invGanancias.forEach(g => line('Ganancia', catL(invGcats, g.cat), g.name, g.date, g.amount||0, invGCur(g)));
   const csv = '\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
   const a = document.createElement('a');
@@ -5195,7 +5199,7 @@ function invRenderCurUi() {
   const seg = document.getElementById('invCurSeg');
   if (seg) seg.innerHTML = ['EUR','USD'].map(c => `<button type="button" class="${invCur===c?'active':''}" aria-pressed="${invCur===c}" onclick="invSetCur('${c}')">${c==='EUR'?'€ EUR':'$ USD'}</button>`).join('');
   const note = document.getElementById('invFxNote'); if (!note) return;
-  const hasUsd = invPerdidas.some(p => invIsUsdP(p) && (p.amount||0) > 0);
+  const hasUsd = invPerdidas.some(p => invIsUsdP(p) && (p.amount||0) > 0) || invGanancias.some(g => invGCur(g) === 'USD' && (g.amount||0) > 0);
   if (!hasUsd) { note.textContent = ''; return; }
   const last = invFxDates[invFxDates.length-1];
   note.innerHTML = last
@@ -5253,21 +5257,22 @@ function openCalRetirosModal() {
   if(title) title.textContent = 'Retiros — ' + monthName;
 
   const list = document.getElementById('calRetirosList');
-  const totalMes = retiros.reduce((s,g) => s+(g.amount||0), 0);
+  const totalMes = retiros.reduce((s,g) => s+invGEur(g), 0);
   list.innerHTML = retiros.map(g => {
     const dateStr = g.date ? g.date.split('-').reverse().join('  /  ') : '';
     const cat = invGcats.find(c => c.id === g.cat);
     const catLabel = cat ? cat.label : '';
     const mul = g.multiplier && g.multiplier > 1;
     const mulBadge = mul ? `<span style="font-size:10px;background:rgba(34,197,94,.15);color:#4caf50;border-radius:99px;padding:1px 7px;margin-left:6px;">x${g.multiplier}</span>` : '';
-    const breakdown = mul ? `<div style="font-size:11px;color:#ccc;margin-top:2px;">${invFmtEur(g.baseAmount||0)} × ${g.multiplier}</div>` : '';
+    const gc = invGCur(g);
+    const breakdown = mul ? `<div style="font-size:11px;color:#ccc;margin-top:2px;">${invFmtMoney(g.baseAmount||0, gc)} × ${g.multiplier}</div>` : '';
     return `<div style="display:flex;align-items:center;gap:10px;padding:12px 14px;background:#0d2010;border:1px solid #1a4a1a;border-radius:10px;">
       <div style="flex:1;min-width:0;">
         <div style="font-size:13px;font-weight:600;color:#f0f0f2;">${invEsc(g.name)}${mulBadge}</div>
         ${breakdown}
         <div style="font-size:10px;color:#ccc;margin-top:3px;">${invEsc(catLabel)}${catLabel&&dateStr?' · ':''}${dateStr}</div>
       </div>
-      <div style="font-size:14px;font-weight:700;color:#4caf50;white-space:nowrap;">${invFmtEur(g.amount||0)}</div>
+      <div style="text-align:right;"><div style="font-size:14px;font-weight:700;color:#4caf50;white-space:nowrap;">${invFmtMoney(g.amount||0, gc)}</div>${gc==='USD'?`<div style="font-size:10px;color:#aaa;white-space:nowrap;">≈ ${invFmtEur(invGEur(g))}</div>`:''}</div>
     </div>`;
   }).join('') + `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;margin-top:4px;border-top:1px solid #1e1e1e;">
     <span style="font-size:11px;color:#555;text-transform:uppercase;letter-spacing:.05em;">Total del mes</span>
@@ -5312,7 +5317,7 @@ function invToggleGGroup(btn) {
 function invGananciaItemHtml(g, inGroup) {
   const mul = g.multiplier && g.multiplier > 1;
   const mulBadge = mul ? `<span style="font-size:10px;background:rgba(34,197,94,.15);color:var(--inv-green);border-radius:99px;padding:1px 7px;flex-shrink:0;">x${g.multiplier}</span>` : '';
-  const subline  = mul ? `<div style="font-size:11px;color:var(--inv-text2);margin-top:2px;">${invFmtEur(g.baseAmount||0)} × ${g.multiplier}</div>` : '';
+  const subline  = mul ? `<div style="font-size:11px;color:var(--inv-text2);margin-top:2px;">${invFmtMoney(g.baseAmount||0, invGCur(g))} × ${g.multiplier}</div>` : '';
   const dateBadge = g.date && !inGroup ? `<div style="font-size:10px;color:var(--inv-text3);margin-top:3px;">📅 ${g.date.split('-').reverse().join('  /  ')}</div>` : '';
   const title = inGroup ? (g.date ? '📅 ' + g.date.split('-').reverse().join(' / ') : 'Sin fecha') : invEsc(g.name);
   return `<div class="inv-ganancia-item">
@@ -5549,6 +5554,7 @@ function invOpenGananciaModal(id) {
     document.getElementById('invGAmount').value     = g.baseAmount !== undefined ? g.baseAmount : g.amount;
     document.getElementById('invGMultiplier').value = g.multiplier||1;
     document.getElementById('invGDate').value       = g.date || todayStr;
+    document.getElementById('invGCur').value        = invGCur(g);
     invPopulateGCatSelect(g.cat);
     invPopulateEmpresaSelect(g.name);
   } else {
@@ -5557,6 +5563,7 @@ function invOpenGananciaModal(id) {
     document.getElementById('invGAmount').value     = '';
     document.getElementById('invGMultiplier').value = '1';
     document.getElementById('invGDate').value       = todayStr;
+    document.getElementById('invGCur').value        = 'EUR';
     invPopulateGCatSelect(invGcats.some(c => c.id === INV_RETIRO_CAT) ? INV_RETIRO_CAT : (invGcats[0]?.id || '')); // Retiro por defecto
     invPopulateEmpresaSelect('');
   }
@@ -5626,7 +5633,9 @@ function invUpdateGananciaPreview() {
   const amt = parseFloat(document.getElementById('invGAmount').value)||0;
   const mul = parseInt(document.getElementById('invGMultiplier').value)||1;
   const row = document.getElementById('invGPreviewRow');
-  if (mul>1&&amt>0) { document.getElementById('invGPreview').textContent=invFmtEur(amt*mul); row.style.display='block'; }
+  const gc = document.getElementById('invGCur').value === 'USD' ? 'USD' : 'EUR';
+  document.getElementById('invGAmountLbl').textContent = gc === 'USD' ? 'Importe ($)' : 'Importe (€)';
+  if (mul>1&&amt>0) { document.getElementById('invGPreview').textContent=invFmtMoney(amt*mul, gc); row.style.display='block'; }
   else { row.style.display='none'; }
 }
 function invSaveGanancia() { _invTakeSnapshot();
@@ -5649,7 +5658,7 @@ function invSaveGanancia() { _invTakeSnapshot();
   const multiplier = parseInt(document.getElementById('invGMultiplier').value)||1;
   const _nowD = new Date();
   const date = document.getElementById('invGDate').value || (_nowD.getFullYear()+'-'+String(_nowD.getMonth()+1).padStart(2,'0')+'-'+String(_nowD.getDate()).padStart(2,'0'));
-  const g = { id: invGEditingId!==null ? invGEditingId : invGNextId++, name, baseAmount, multiplier, amount: baseAmount*multiplier, cat: document.getElementById('invGCat').value, date };
+  const g = { id: invGEditingId!==null ? invGEditingId : invGNextId++, name, baseAmount, multiplier, amount: baseAmount*multiplier, cur: document.getElementById('invGCur').value === 'USD' ? 'USD' : 'EUR', cat: document.getElementById('invGCat').value, date };
   invGanancias = invGEditingId!==null ? invGanancias.map(x => x.id===invGEditingId?g:x) : [...invGanancias,g];
   invCloseGananciaModal(); setTimeout(() => { renderMonthTable(); renderCalendar(); }, 0); invPersist();
 }
