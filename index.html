@@ -1137,6 +1137,7 @@ async function doResetPassword() {
     const { error } = await sb.auth.updateUser({ password: pass });
     if(error) { _justReset = false; err.textContent='Error al cambiar la contraseña: '+error.message; err.style.display='block'; }
     else {
+      _justReset = false; // updateUser() notifica USER_UPDATED (no SIGNED_IN) antes de resolverse: si no se limpia aquí, se tragaría el SIGNED_IN del siguiente inicio de sesión
       document.getElementById('resetWrap').style.display='none';
       showLogin();
       const le=document.getElementById('loginEmail'); if(le) le.value='';
@@ -1526,30 +1527,38 @@ async function _upsertEntry(k) {
 let _saveInFlight = {}; // k -> Promise del guardado en curso
 let _saveRerun = {};    // k -> true si llegó un cambio nuevo mientras se guardaba
 let _saveDoneAt = {};   // k -> instante en que terminó el último guardado (para no pisarlo con una carga iniciada antes)
+let _saveTail = {};     // k -> Promise del resultado FINAL del guardado en curso (incluye sus relanzamientos)
 
 async function _performSave(k) {
   if (_saveInFlight[k]) {
     _saveRerun[k] = true;
-    return _saveInFlight[k];
+    // Devolver el resultado final (el del relanzamiento que sube ESTE cambio), no el del guardado antiguo:
+    // si el antiguo fallaba y el relanzamiento se guardaba bien, quien esperaba revertía un cambio que sí estaba en la nube.
+    return _saveTail[k];
   }
-  const run = (async () => {
-    let result = await _upsertEntry(k);
-    if (result.error) {
-      // Un reintento automático antes de rendirse — cubre blips de red puntuales
-      await new Promise(r => setTimeout(r, 600));
-      result = await _upsertEntry(k);
+  const tail = (async () => {
+    const run = (async () => {
+      let result = await _upsertEntry(k);
+      if (result.error) {
+        // Un reintento automático antes de rendirse — cubre blips de red puntuales
+        await new Promise(r => setTimeout(r, 600));
+        result = await _upsertEntry(k);
+      }
+      return result;
+    })();
+    _saveInFlight[k] = run;
+    const result = await run;
+    _saveDoneAt[k] = Date.now();
+    delete _saveInFlight[k];
+    if (_saveRerun[k]) {
+      delete _saveRerun[k];
+      return _performSave(k); // relanzar con el estado más reciente de journal[k]
     }
+    if (_saveTail[k] === tail) delete _saveTail[k];
     return result;
   })();
-  _saveInFlight[k] = run;
-  const result = await run;
-  _saveDoneAt[k] = Date.now();
-  delete _saveInFlight[k];
-  if (_saveRerun[k]) {
-    delete _saveRerun[k];
-    return _performSave(k); // relanzar con el estado más reciente de journal[k]
-  }
-  return result;
+  _saveTail[k] = tail;
+  return tail;
 }
 
 async function smartSave(k) {
@@ -3921,7 +3930,7 @@ async function _exportCollectJournal(){
     await flushPendingSaves().catch(()=>{});
     const PAGE=1000;
     for(let off=0; ; off+=PAGE){
-      const rows=await _jFetchGet(`/rest/v1/journal_entries?user_id=eq.${currentUser.id}&select=*&order=year.asc,month.asc&limit=${PAGE}&offset=${off}`);
+      const rows=await _jFetchGet(`/rest/v1/journal_entries?user_id=eq.${currentUser.id}&select=*&order=year.asc,month.asc,day_key.asc&limit=${PAGE}&offset=${off}`);
       if(!rows || rows._fetchError) throw new Error('No se pudieron leer los datos ('+(rows&&rows.status||'sin conexión')+')');
       rows.forEach(r=>{ all[r.day_key]=_exportNormEntry(r); });
       if(rows.length<PAGE) break;
@@ -4380,6 +4389,9 @@ function removeAvatar(){
 .inv-field label { display:block; font-size:10px; color:var(--inv-text3); margin-bottom:6px; text-transform:uppercase; letter-spacing:.08em; }
 .inv-field input, .inv-field select { width:100%; background:var(--inv-surface2); border:1px solid var(--inv-border2); border-radius:var(--inv-radius-xs); padding:9px 12px; font-size:16px; font-family:'Inter',sans-serif; color:var(--inv-text); outline:none; transition:border-color .15s; }
 .inv-field input:focus, .inv-field select:focus { border-color:rgba(255,255,255,.3); }
+/* iOS Safari: el input de fecha ignora width:100% y se ensancha; se iguala a los demás campos */
+.inv-field input[type=date] { -webkit-appearance:none; appearance:none; display:block; min-width:0; max-width:100%; min-height:42px; text-align:left; }
+.inv-field input[type=date]::-webkit-date-and-time-value { text-align:left; margin:0; }
 .inv-field select option { background:var(--inv-surface); }
 .inv-two-col { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .inv-modal-actions { display:flex; gap:8px; justify-content:flex-end; margin-top:1.5rem; }
@@ -4656,7 +4668,10 @@ function invPersist() {
     _invRevert(); setTimeout(invRenderPerdidas, 0); return;
   }
   _invDirty = true; // marcar sucio ANTES del call async para que invLoadFromSupabase no sobreescriba
-  _invPersistSeq++; // invalida cualquier carga iniciada antes de este guardado
+  const mySeq = ++_invPersistSeq; // invalida cualquier carga iniciada antes de este guardado
+  // Si llega un guardado más reciente, este queda superado: aquel sube el estado completo actual y gestiona su propio resultado.
+  // Sin esto, el fallo de un guardado antiguo revertía en memoria el cambio más nuevo aunque este sí llegara a la nube.
+  const _superseded = () => mySeq !== _invPersistSeq;
   const payload = {
     user_id: currentUser.id,
     perdidas: JSON.stringify(invPerdidas), pcats: JSON.stringify(invPcats), pnid: invPNextId,
@@ -4668,6 +4683,7 @@ function invPersist() {
     headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + _cachedToken, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' },
     body: JSON.stringify([payload])
   }).then(r => {
+    if(_superseded()) return;
     if(!r) { _invRevert(); showToast('❌ Error al guardar','err'); setTimeout(invRenderPerdidas,0); return; }
     if(r.ok) {
       _invDirty = false; _invSnapshot = null;
@@ -4676,10 +4692,11 @@ function invPersist() {
       showToast('☁️ Guardado en la nube','ok');
     } else {
       console.warn('[inv save]', r.status);
-      r.text().then(t=>{ let m='Error HTTP '+r.status; try{const b=JSON.parse(t);m=b.message||b.hint||b.details||m;}catch(_){} if(r.status===401)m='Sesión expirada — vuelve a iniciar sesión'; _invRevert(); showToast('❌ '+m,'err'); setTimeout(invRenderPerdidas,0); }).catch(()=>{ _invRevert(); showToast('❌ Error al guardar','err'); setTimeout(invRenderPerdidas,0); });
+      r.text().then(t=>{ if(_superseded()) return; let m='Error HTTP '+r.status; try{const b=JSON.parse(t);m=b.message||b.hint||b.details||m;}catch(_){} if(r.status===401)m='Sesión expirada — vuelve a iniciar sesión'; _invRevert(); showToast('❌ '+m,'err'); setTimeout(invRenderPerdidas,0); }).catch(()=>{ if(_superseded()) return; _invRevert(); showToast('❌ Error al guardar','err'); setTimeout(invRenderPerdidas,0); });
     }
   }).catch(err => {
     console.warn('[inv save]', err);
+    if(_superseded()) return;
     _invRevert(); showToast('❌ Sin conexión — cambio revertido','err'); setTimeout(invRenderPerdidas, 0);
   });
   setTimeout(invRenderPerdidas, 0);
