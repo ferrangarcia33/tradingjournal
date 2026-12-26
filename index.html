@@ -6474,7 +6474,6 @@ function _anRenderMotivos(){
   document.getElementById('anBody').innerHTML = `
     <div class="an-note" style="text-align:left;">Estos son los motivos que te saldrán al calificar cada trade. Son solo tuyos: tus amigos tienen los suyos. Los análisis ya hechos conservan los motivos que marcaste.</div>
     ${['sl', 'be', 'tp'].map(r => sec(r, 'buen') + sec(r, 'mal')).join('')}
-    <button type="button" class="ghost-btn" style="margin:0;" onclick="anMotReset()">Restaurar motivos por defecto</button>
     <div class="an-nav"><button type="button" class="an-prev" onclick="anCloseMotivos()">Cancelar</button><button type="button" class="an-next" onclick="anSaveMotivos()">Guardar motivos</button></div>`;
 }
 function anSaveMotivos(){
