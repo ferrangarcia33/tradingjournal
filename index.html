@@ -185,6 +185,7 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
 .chip.sel-a{background:#1a3a2a;color:#4caf50;border-color:#4caf50;}
 .chip.sel-bp{background:#2a2a1a;color:#ffa000;border-color:#ffa000;}
 .chip.sel-b{background:#3a2a1a;color:#e07020;border-color:#e07020;}
+.chip.sel-modelo{background:#26193a;color:#b388ff;border-color:#9c6bff;}
 .chip.sel-cond{background:#1a1e2e;color:#6495ed;border-color:#4060aa;}
 .pnl-wrap{position:relative;}
 .pnl-wrap span{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:#444;font-size:12px;}
@@ -521,7 +522,7 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
       <option value="">Todas las sesiones</option>
       <option value="londres">Londres</option>
       <option value="ny">NY</option>
-      <option value="asia">Asia</option>
+      <option value="asia">Asia</option><option value="open">Open</option>
     </select>
     <span id="retirosTotal" style="font-size:12px;font-weight:600;color:#4caf50;display:none;"></span>
     <button id="mostrarRetirosBtn" onclick="toggleMostrarRetiros()" style="background:none;border:1px solid #2a2a2a;border-radius:6px;color:#fff;font-size:10px;cursor:pointer;padding:3px 10px;opacity:.4;">Mostrar retiros</button>
@@ -538,7 +539,7 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
         <option value="">Todas las sesiones</option>
         <option value="londres">Londres</option>
         <option value="ny">NY</option>
-        <option value="asia">Asia</option>
+        <option value="asia">Asia</option><option value="open">Open</option>
       </select>
       <h2 id="calTitle" style="flex:1;text-align:center;margin:0;"></h2>
       <button aria-label="Mes siguiente" onclick="calNext()">›</button>
@@ -587,7 +588,7 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
         <option value="">Todas las sesiones</option>
         <option value="londres">Londres</option>
         <option value="ny">NY</option>
-        <option value="asia">Asia</option>
+        <option value="asia">Asia</option><option value="open">Open</option>
       </select>
       <h2 id="galleryMonthLabel" style="flex:1;text-align:center;margin:0;font-size:15px;"></h2>
       <button aria-label="Mes siguiente" onclick="galleryMonthNext()">›</button>
@@ -813,6 +814,7 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
       <div class="prof-stat"><div class="prof-stat-val green" id="profPnl">+$0</div><div class="prof-stat-lbl" id="profPnlLbl">P&L año</div></div>
       <div class="prof-stat"><div class="prof-stat-val red" id="profSl">0</div><div class="prof-stat-lbl">días SL</div></div>
     </div>
+    <button id="analizarBtn" onclick="openAnalisis()" style="width:100%;margin:4px 0 6px;background:#14261a;border:1px solid #2a5a2a;color:#4caf50;border-radius:10px;padding:11px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;">📊 Analizar mis trades</button>
     <div class="section-lbl">AMIGOS</div>
     <div class="prof-field"><label>AMIGOS ACTIVOS</label><span id="profFriends">0 amigos</span></div>
     <button id="logoutBtn" class="btn-danger" onclick="doLogout()">Cerrar sesión</button>
@@ -891,7 +893,7 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
         <button id="fjDetallesBtn" onclick="toggleFjDetalles()" style="background:none;border:1px solid #2a2a2a;border-radius:6px;color:#aaa;font-size:10px;cursor:pointer;padding:3px 10px;opacity:.6;">▼ Más detalles</button>
       </div>
       <div style="display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:6px;">
-        <select id="fjSesionFilterM" class="cal-sesion-filter" aria-label="Filtrar resumen del amigo por sesión" onchange="setFjSesionFilter(this.value)" style="margin-right:auto;"><option value="">Todas las sesiones</option><option value="londres">Londres</option><option value="ny">NY</option><option value="asia">Asia</option></select>
+        <select id="fjSesionFilterM" class="cal-sesion-filter" aria-label="Filtrar resumen del amigo por sesión" onchange="setFjSesionFilter(this.value)" style="margin-right:auto;"><option value="">Todas las sesiones</option><option value="londres">Londres</option><option value="ny">NY</option><option value="asia">Asia</option><option value="open">Open</option></select>
         <span id="fjRetirosTotal" style="font-size:12px;font-weight:600;color:#4caf50;display:none;"></span>
         <button id="fjMostrarRetirosBtn" onclick="toggleFjRetiros()" style="background:none;border:1px solid #2a2a2a;border-radius:6px;color:#fff;font-size:10px;cursor:pointer;padding:3px 10px;opacity:.4;">Mostrar retiros</button>
       </div>
@@ -901,7 +903,7 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
 
     </div>
     <div class="fj-view" id="fj-cal">
-            <div class="cal-nav" style="position:relative;"><button aria-label="Mes anterior" onclick="fjCalPrev()">‹</button><select id="fjSesionFilterC" class="cal-sesion-filter" aria-label="Filtrar calendario del amigo por sesión" onchange="setFjSesionFilter(this.value)" style="position:absolute;left:25%;transform:translateX(-50%);"><option value="">Todas las sesiones</option><option value="londres">Londres</option><option value="ny">NY</option><option value="asia">Asia</option></select><h2 id="fjCalTitle" style="font-size:14px;font-weight:500;"></h2><button aria-label="Mes siguiente" onclick="fjCalNext()">›</button></div>
+            <div class="cal-nav" style="position:relative;"><button aria-label="Mes anterior" onclick="fjCalPrev()">‹</button><select id="fjSesionFilterC" class="cal-sesion-filter" aria-label="Filtrar calendario del amigo por sesión" onchange="setFjSesionFilter(this.value)" style="position:absolute;left:25%;transform:translateX(-50%);"><option value="">Todas las sesiones</option><option value="londres">Londres</option><option value="ny">NY</option><option value="asia">Asia</option><option value="open">Open</option></select><h2 id="fjCalTitle" style="font-size:14px;font-weight:500;"></h2><button aria-label="Mes siguiente" onclick="fjCalNext()">›</button></div>
       <div style="overflow-y:auto;flex:1;min-height:0;">
         <table class="cal-table" style="height:100%;">
           <thead><tr id="fjCalDowRow"><th class="dow-normal">L</th><th class="dow-normal">M</th><th class="dow-normal">X</th><th class="dow-normal">J</th><th class="dow-normal">V</th><th class="dow-normal">S</th><th class="dow-normal">D</th><th class="weekly-h">SEM</th></tr></thead>
@@ -939,7 +941,7 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
     </div>
     <div class="fj-view" id="fj-daily">
       <div class="cal-nav" style="flex-shrink:0;position:relative;">
-        <select id="fjSesionFilterG" class="cal-sesion-filter" aria-label="Filtrar galería del amigo por sesión" onchange="setFjSesionFilter(this.value)" style="position:absolute;left:25%;transform:translateX(-50%);"><option value="">Todas las sesiones</option><option value="londres">Londres</option><option value="ny">NY</option><option value="asia">Asia</option></select>
+        <select id="fjSesionFilterG" class="cal-sesion-filter" aria-label="Filtrar galería del amigo por sesión" onchange="setFjSesionFilter(this.value)" style="position:absolute;left:25%;transform:translateX(-50%);"><option value="">Todas las sesiones</option><option value="londres">Londres</option><option value="ny">NY</option><option value="asia">Asia</option><option value="open">Open</option></select>
         <button aria-label="Mes anterior" onclick="fjGalleryMonthPrev()" style="background:#1e1e1e;border:none;color:#888;width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:16px;">&#8249;</button>
         <span id="fjGalleryMonthLabel" style="font-size:14px;font-weight:500;color:#aaa;flex:1;text-align:center;"></span>
         <button aria-label="Mes siguiente" onclick="fjGalleryMonthNext()" style="background:#1e1e1e;border:none;color:#888;width:28px;height:28px;border-radius:6px;cursor:pointer;font-size:16px;">&#8250;</button>
@@ -1043,8 +1045,12 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
 //
 // alter table profiles add column if not exists conditions text;
 //
-// -- Sesión de trading (Londres / NY / Asia):
+// -- Sesión de trading (Londres / NY / Asia / Open):
 // alter table journal_entries add column if not exists sesion text;
+//
+// -- Modelo de entrada (Judas / Continuación / Mech model) y análisis de trades:
+// alter table journal_entries add column if not exists modelo text;
+// alter table profiles add column if not exists analisis text;
 //
 // ── POLÍTICA RLS para que un usuario pueda leer el journal de sus amigos ──
 // (ejecutar en SQL Editor; requerido para que "Ver journal de amigo" funcione)
@@ -1214,6 +1220,7 @@ async function doLogout() {
   // Enviar los guardados del journal aún en debounce (500 ms) mientras la sesión sigue activa;
   // si no, el temporizador se dispara sin token, revierte la última edición y muestra un error.
   await flushPendingSaves().catch(()=>{});
+  if(typeof _anSaveChain!=='undefined') await _anSaveChain.catch(()=>{}); // guardados del análisis aún en vuelo
   _manualLogout = true;
   _cachedToken = null;
   localStorage.removeItem('tj_guest_mode');
@@ -1242,6 +1249,7 @@ async function doLogout() {
   _prevSnapshot = {}; // snapshots de revert del usuario saliente: no deben aplicarse sobre el journal de otra cuenta
   closeCondModal(); closeLightbox(); closeFriends(); closeFjDay(); closeFriendJournal(); closeCalRetirosModal(); closeConfirm(); closeDelData(); closeAvatarCrop(); closeSesAdd();
   invClosePerdidasModal(); invCloseEntryModal(); invCloseGananciaModal(); invClosePCatModal(); invCloseConfirmPerdida(); invCloseConfirmGanancia(); closeInversiones();
+  if(typeof _anReset==='function') _anReset();
   renderAll(); // limpiar del DOM los datos del usuario saliente
   closeProfile();
   document.querySelector('.app').style.display = 'none';
@@ -1263,6 +1271,7 @@ async function loadProfile(user) {
       renderProfileUI();
       if(userProfile.avatar_url) { applyAvatar(userProfile.avatar_url); }
       if(data.conditions){ try{ CONDITIONS=JSON.parse(data.conditions); }catch(_){} }
+      if(typeof _anFromProfile==='function') _anFromProfile(data);
     }
   } catch(e) {}
 }
@@ -1359,6 +1368,7 @@ async function loadJournalSupabase() {
       resultado: e.resultado||null,
       eval: e.eval||false, funded: e.funded||false,
       sesion: e.sesion||null,
+      modelo: e.modelo||null,
       pnl: (e.pnl!==null&&e.pnl!==undefined&&e.pnl!=='') ? String(e.pnl) : '',
       hora: e.hora||'',
       condiciones: conds,
@@ -1456,6 +1466,7 @@ async function _sbFetch(url, opts, retried) {
 }
 
 let _noSesionCol = false; // true si la tabla journal_entries no tiene la columna `sesion`
+let _noModeloCol = false; // true si la tabla journal_entries no tiene la columna `modelo`
 async function _upsertEntry(k) {
   if(!currentUser || !_cachedToken) return { error: { msg: 'Sin sesión activa' } };
   const e = journal[k];
@@ -1475,6 +1486,7 @@ async function _upsertEntry(k) {
     eval: e.eval||false, funded: e.funded||false
   };
   if(!_noSesionCol) _row.sesion = e.sesion||null;
+  if(!_noModeloCol) _row.modelo = e.modelo||null;
   try {
     const _post = () => _sbFetch(SUPABASE_URL + '/rest/v1/journal_entries?on_conflict=user_id,day_key', {
       method: 'POST',
@@ -1487,14 +1499,17 @@ async function _upsertEntry(k) {
       body: JSON.stringify([_row])
     });
     let res = await _post();
-    if(!res.ok && ('sesion' in _row)) {
-      // Si la columna `sesion` aún no existe en la BD, guardar el resto del registro sin ella
+    // Si la columna `sesion` o `modelo` aún no existe en la BD, guardar el resto del registro sin ella
+    for(let _tries = 0; !res.ok && _tries < 2; _tries++) {
       const _t = await res.clone().text().catch(()=>'');
-      if(/sesion/i.test(_t)) {
+      if(('sesion' in _row) && /sesion/i.test(_t)) {
         _noSesionCol = true; delete _row.sesion;
         showToast('⚠️ Falta la columna "sesion" en Supabase — la sesión no se guarda en la nube', 'err');
-        res = await _post();
-      }
+      } else if(('modelo' in _row) && /modelo/i.test(_t)) {
+        _noModeloCol = true; delete _row.modelo;
+        showToast('⚠️ Falta la columna "modelo" en Supabase — el modelo de entrada no se guarda en la nube', 'err');
+      } else break;
+      res = await _post();
     }
     if(!res.ok) {
       const txt = await res.text().catch(()=>'');
@@ -1736,11 +1751,13 @@ function startApp(user) {
 // ══════════════════════════════════════════
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const DAYS_ES = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
-const SESIONES = [{k:'londres',label:'Londres'},{k:'ny',label:'NY'},{k:'asia',label:'Asia'}];
+const SESIONES = [{k:'londres',label:'Londres'},{k:'ny',label:'NY'},{k:'asia',label:'Asia'},{k:'open',label:'Open'}];
+const MODELOS = [{k:'judas',label:'Judas'},{k:'continuacion',label:'Continuación'},{k:'mech',label:'Mech model'}];
+function _modeloLabel(v){ return (MODELOS.find(x=>x.k===v)||{label:''}).label; }
 const SCORES = [{k:'ap',label:'A+ (10)'},{k:'a',label:'A (9)'},{k:'bp',label:'B+ (8)'},{k:'b',label:'B (7)'}];
 // Varios trades por día, máximo uno por sesión: la clave 'Y-M-D' es el trade principal
 // y los adicionales se guardan como 'Y-M-D_2' y 'Y-M-D_3' (misma tabla, misma restricción user_id+day_key).
-const TRADE_SLOTS = ['', '_2', '_3'];
+const TRADE_SLOTS = ['', '_2', '_3', '_4']; // uno por sesión (Londres, NY, Asia, Open)
 function _baseKey(k){ return String(k).replace(/_\d+$/,''); }
 function _slotIdx(k){ const mm=/_(\d+)$/.exec(String(k)); return mm?parseInt(mm[1]):1; }
 function _dayTrades(src,base){ const out=[]; TRADE_SLOTS.forEach(sl=>{ if(src[base+sl]) out.push({k:base+sl,e:src[base+sl]}); }); return out; }
@@ -1850,6 +1867,7 @@ window.addEventListener('beforeunload', () => {
         eval: e.eval||false, funded: e.funded||false
       };
       if (!_noSesionCol) _row.sesion = e.sesion||null;
+      if (!_noModeloCol) _row.modelo = e.modelo||null;
       // keepalive limita el cuerpo a 64 KB: una imagen base64 (hasta ~480 KB) haría fallar la petición
       // entera y se perderían los demás campos. Se omite la columna (upsert parcial: el servidor conserva su valor).
       if (typeof _row.img_url === 'string' && _row.img_url.startsWith('data:')) delete _row.img_url;
@@ -2218,7 +2236,7 @@ function renderMonthTable() {
 }
 
 
-let _calSesionFilter = ''; // '' = todas; 'londres' | 'ny' | 'asia'
+let _calSesionFilter = ''; // '' = todas; 'londres' | 'ny' | 'asia' | 'open'
 // En pantallas estrechas "Todas las sesiones" ensancha el selector: usar una etiqueta corta
 function _syncSesionOptLabels(){
   const narrow=!!(window.matchMedia && window.matchMedia('(max-width:600px)').matches);
@@ -2647,6 +2665,7 @@ function openLightbox(idx){
   document.getElementById('lightboxMeta').innerHTML=`
     <div style="font-size:13px;color:#aaa;">${DAYS_ES[new Date(_lbYear,m-1,d).getDay()]}, ${d} de ${MONTHS[m-1]} de ${_lbYear}</div>
     ${e.sesion?`<div style="font-size:11px;font-weight:600;color:var(--ses);margin-top:3px;letter-spacing:.5px;">${escHtml((_sesLabel(e.sesion)||e.sesion).toUpperCase())}</div>`:''}
+    ${e.modelo?`<div style="font-size:11px;font-weight:600;color:#b388ff;margin-top:2px;">${escHtml(_modeloLabel(e.modelo)||e.modelo)}</div>`:''}
     <div style="display:flex;gap:10px;justify-content:center;align-items:center;margin-top:6px;">
       ${res?`<span style="font-size:12px;font-weight:600;color:${resColor};background:${res==='tp'?'#1b3a1c':res==='sl'?'#3a1b1b':res==='be'?'#0d2040':'#222'};padding:3px 10px;border-radius:6px;">${res==='nt'?'NO TRADE':escHtml(res.toUpperCase())}</span>`:''}
       ${pnlStr?`<span style="font-size:14px;font-weight:600;color:${pnl>0?'#4caf50':pnl<0?'#e53935':'#2196f3'};">${pnlStr}</span>`:''}
@@ -2731,6 +2750,9 @@ function renderDayFormBody(k,m){
         <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" class="chip${res==='be'?' sel-be':''}" aria-pressed="${res==='be'?'true':'false'}" onclick="toggleRes('${k}','be',this)">BE</div>
         <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" class="chip${res==='nt'?' sel-nt':''}" aria-pressed="${res==='nt'?'true':'false'}" onclick="toggleRes('${k}','nt',this)">NO TRADE</div>
       </div>
+    </div>
+    <div><div class="field-label">MODELO DE ENTRADA</div>
+      <div class="chip-group">${MODELOS.map(s=>`<div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" class="chip${e.modelo===s.k?' sel-modelo':''}" aria-pressed="${e.modelo===s.k?'true':'false'}" onclick="toggleModelo('${k}','${s.k}',this)">${s.label}</div>`).join('')}</div>
     </div>
     <div><div class="field-label">P&L (USD)</div>
       <div class="pnl-wrap"><span>$</span><input class="field-input" type="number" aria-label="P&L en USD" step="0.01" inputmode="decimal" pattern="[0-9\-\.]*" placeholder="Ej: 350 o -200" value="${e.pnl||''}" id="pnl-${k}" oninput="onFieldChange('${k}')" onchange="onFieldChange('${k}')"/></div>
@@ -2897,6 +2919,7 @@ async function deleteTradeSlot(k,btn){
     }
   } finally { delete _tradeDelInFlight[k]; }
 }
+function toggleModelo(k,val,el){ if(!journal[k]) journal[k]={}; if(!Object.prototype.hasOwnProperty.call(_prevSnapshot,k)) _prevSnapshot[k]=Object.keys(journal[k]).length?JSON.parse(JSON.stringify(journal[k])):null; const a=journal[k].modelo===val; journal[k].modelo=a?null:val; el.closest('.chip-group').querySelectorAll('.chip').forEach(c=>{c.classList.remove('sel-modelo');c.setAttribute('aria-pressed','false');}); if(!a){ el.classList.add('sel-modelo'); el.setAttribute('aria-pressed','true'); } smartSave(k); }
 function toggleScore(k,val,el){ if(!journal[k]) journal[k]={}; if(!Object.prototype.hasOwnProperty.call(_prevSnapshot,k)) _prevSnapshot[k]=Object.keys(journal[k]).length?JSON.parse(JSON.stringify(journal[k])):null; const a=journal[k].score===val; journal[k].score=a?null:val; el.closest('.chip-group').querySelectorAll('.chip').forEach(c=>{c.className='chip';c.setAttribute('aria-pressed','false');}); if(!a){ el.classList.add('sel-'+val); el.setAttribute('aria-pressed','true'); } smartSave(k); }
 function toggleCond(k,el,cond){
   if(!journal[k]) journal[k]={};
@@ -3518,7 +3541,8 @@ async function _loadFriendJournalYear(){
           img:e.img_url||null,
           eval:e.eval||false,
           funded:e.funded||false,
-          sesion:e.sesion||null
+          sesion:e.sesion||null,
+          modelo:e.modelo||null
         };
       });
     }
@@ -3835,6 +3859,9 @@ function _fjTradeHtml(e){
     const sesLabel=(SESIONES.find(s=>s.k===e.sesion)||{label:e.sesion}).label;
     html+=`<div class="fj-field-block"><div class="fj-field-lbl">SESIÓN</div><span style="padding:4px 12px;border-radius:7px;font-size:12px;font-weight:600;background:var(--ses-bg);color:var(--ses);border:1px solid var(--ses);">${escHtml(sesLabel)}</span></div>`;
   }
+  if(e.modelo){
+    html+=`<div class="fj-field-block"><div class="fj-field-lbl">MODELO DE ENTRADA</div><span style="padding:4px 12px;border-radius:7px;font-size:12px;font-weight:600;background:#26193a;color:#b388ff;border:1px solid #9c6bff;">${escHtml(_modeloLabel(e.modelo)||e.modelo)}</span></div>`;
+  }
   if(res){
     const resColor=res==='tp'?'#4caf50':res==='sl'?'#e53935':res==='be'?'#2196f3':'#aaa';
     const resBg=res==='tp'?'#1b3a1c':res==='sl'?'#3a1b1b':res==='be'?'#0d2040':'#2a2a2a';
@@ -3892,6 +3919,7 @@ function execDelData(){
     sb.storage.from('charts').list(currentUser.id+'/').then(({data})=>{ if(data&&data.length) sb.storage.from('charts').remove(data.map(f=>currentUser.id+'/'+f.name)).catch(()=>{}); }).catch(()=>{});
     sb.storage.from('avatars').remove([currentUser.id+'/avatar.jpg']).catch(()=>{});
   }
+  if(typeof _anDeleteAll==='function') _anDeleteAll();
   closeDelData();
   closeProfile();
   renderAll();
@@ -3917,7 +3945,7 @@ function _exportNormEntry(e){
   if(Array.isArray(e.condiciones)) conds=e.condiciones;
   else if(typeof e.condiciones==='string'&&e.condiciones){ try{ conds=JSON.parse(e.condiciones); }catch(_){} }
   return {
-    resultado:e.resultado||null, eval:!!e.eval, funded:!!e.funded, sesion:e.sesion||null,
+    resultado:e.resultado||null, eval:!!e.eval, funded:!!e.funded, sesion:e.sesion||null, modelo:e.modelo||null,
     pnl:(e.pnl!==null&&e.pnl!==undefined&&e.pnl!=='')?String(e.pnl):'',
     hora:e.hora||'', condiciones:conds, score:e.score||null, notas:e.notas||'',
     img_url:e.img_url||e.img||null
@@ -3966,7 +3994,7 @@ async function exportData(format){
   try{
     const all=await _exportCollectJournal();
     if(currentUser && _cachedToken) await invLoadFromSupabase().catch(()=>{});
-    const keys=_exportSortedKeys(all).filter(k=>{ const e=all[k]; return e.resultado||e.pnl!==''||e.hora||e.notas||e.condiciones.length||e.score||e.sesion||e.img_url||e.eval||e.funded; });
+    const keys=_exportSortedKeys(all).filter(k=>{ const e=all[k]; return e.resultado||e.pnl!==''||e.hora||e.notas||e.condiciones.length||e.score||e.sesion||e.modelo||e.img_url||e.eval||e.funded; });
     const pad=n=>String(n).padStart(2,'0');
     const stamp=(()=>{ const d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); })();
     if(format==='csv'){
@@ -3974,13 +4002,13 @@ async function exportData(format){
       const scoreLbl=v=>(SCORES.find(s=>s.k===v)||{label:v||''}).label;
       const resLbl={tp:'TP',sl:'SL',be:'BE',nt:'NO TRADE'};
       const q=v=>{ const t=String(v==null?'':v); return /[";\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; };
-      const head=['Fecha','Día','Sesión','Tipo','Resultado','P&L (USD)','Hora entrada','Condiciones','Puntuación','Notas','Imagen'];
+      const head=['Fecha','Día','Sesión','Modelo de entrada','Tipo','Resultado','P&L (USD)','Hora entrada','Condiciones','Puntuación','Notas','Imagen'];
       const lines=[head.join(';')];
       keys.forEach(k=>{
         const e=all[k]; const [y,m,d]=k.split('-').map(x=>parseInt(x)); // 'Y-M-D_2' → día D
         const tipo=[e.eval?'Eval':'',e.funded?'Funded':''].filter(Boolean).join(' + ');
         const img=e.img_url && !String(e.img_url).startsWith('data:') ? e.img_url : (e.img_url?'(imagen local)':'');
-        lines.push([y+'-'+pad(m)+'-'+pad(d), DAYS_ES[new Date(y,m-1,d).getDay()], sesLbl(e.sesion), tipo, resLbl[e.resultado]||'', e.pnl, e.hora, e.condiciones.join(', '), scoreLbl(e.score), e.notas, img].map(q).join(';'));
+        lines.push([y+'-'+pad(m)+'-'+pad(d), DAYS_ES[new Date(y,m-1,d).getDay()], sesLbl(e.sesion), _modeloLabel(e.modelo)||'', tipo, resLbl[e.resultado]||'', e.pnl, e.hora, e.condiciones.join(', '), scoreLbl(e.score), e.notas, img].map(q).join(';'));
       });
       // BOM para que Excel lea bien los acentos
       _exportDownload('\uFEFF'+lines.join('\r\n'), `trading-journal_${stamp}.csv`, 'text/csv;charset=utf-8');
@@ -4979,7 +5007,7 @@ function invRenderChart(P, G) {
     let [y, m] = a.split('-').map(Number); const [yb, mb] = b.split('-').map(Number);
     while ((y < yb || (y === yb && m <= mb)) && buckets.length < 120) {
       const k = y+'-'+String(m).padStart(2,'0');
-      buckets.push({ k, label: invChartMode === 'anio' ? INV_MES_C[m-1] : INV_MES_C[m-1]+' '+String(y).slice(2), full: INV_MES_L[m-1]+' '+y });
+      buckets.push({ k, label: invChartMode === 'anio' ? INV_MES_C[m-1] : INV_MES_C[m-1]+' '+String(y).slice(2), full: INV_MES_L[m-1]+' '+y, ax: INV_MES_C[m-1], ay: invChartMode === 'rango' && (m === 1 || !buckets.length) ? String(y) : '' }); // eje X: solo el mes (cabe en móvil) y el año debajo al empezar el rango o cambiar de año
       if (++m > 12) { m = 1; y++; }
     }
   }
@@ -5057,7 +5085,8 @@ function invRenderChart(P, G) {
 function invDrawChartSvg(buckets, coNames) {
   const box = document.getElementById('invSvgWrap'); if (!box) return;
   const W = Math.max(280, box.clientWidth || 600), narrow = W < 520;
-  const H = narrow ? 230 : 290, padL = narrow ? 44 : 56, padR = 10, padT = 14, padB = 26;
+  const twoLines = buckets.some(b => b.ay); // rango: año en una segunda línea bajo el mes
+  const H = (narrow ? 230 : 290) + (twoLines ? 12 : 0), padL = narrow ? 44 : 56, padR = 10, padT = 14, padB = twoLines ? 38 : 26;
   const iw = W - padL - padR, ih = H - padT - padB;
   let vmax = 0, vmin = 0;
   buckets.forEach(b => { vmax = Math.max(vmax, b.gasto, b.ganado, b.cum); vmin = Math.min(vmin, b.cum); });
@@ -5076,7 +5105,8 @@ function invDrawChartSvg(buckets, coNames) {
     svg += `<line x1="${padL}" x2="${W-padR}" y1="${yy}" y2="${yy}" stroke="${Math.abs(v) < 1e-9 ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.06)'}" stroke-width="1" ${Math.abs(v) < 1e-9 ? '' : 'stroke-dasharray="2 4"'}/>`;
     svg += `<text x="${padL-8}" y="${(+yy+4).toFixed(1)}" text-anchor="end" font-size="10.5" fill="#71717a" font-variant-numeric="tabular-nums">${invFmtShort(v)}</text>`;
   }
-  const every = Math.max(1, Math.ceil(n / Math.floor(iw / (narrow ? 30 : 40))));
+  const shortLbl = buckets.length > 0 && buckets[0].ax !== undefined; // Año/Rango: etiquetas de 3 letras ("Ene"), caben más
+  const every = Math.max(1, Math.ceil(n / Math.floor(iw / (shortLbl ? (narrow ? 22 : 30) : (narrow ? 30 : 40)))));
   const y0 = y(0);
   const cx = i => padL + gw * i + gw / 2;
   // Etiquetas del eje X: primero la del periodo actual, luego las regulares y la última; se descarta la que quede pegada a otra ya puesta
@@ -5094,7 +5124,8 @@ function invDrawChartSvg(buckets, coNames) {
     if (b.ganado > 0) svg += `<rect x="${(cx(i) + gap/2).toFixed(1)}" y="${(y0 - hG).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, hG).toFixed(1)}" rx="${r}" fill="url(#invGG)"/>`;
     const _now = b.k === _todayKey;
     if (_now) svg += `<rect x="${(padL + gw*i + 1).toFixed(1)}" y="${padT}" width="${Math.max(2, gw-2).toFixed(1)}" height="${ih}" rx="6" fill="rgba(34,197,94,.07)" stroke="rgba(34,197,94,.35)" stroke-dasharray="3 3"/>`;
-    if (_lblIdx.has(i)) svg += `<text x="${cx(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="10.5" font-weight="${_now?'700':'400'}" fill="${_now?'#4ade80':'#a1a1aa'}">${b.label}</text>`;
+    if (_lblIdx.has(i)) svg += `<text x="${cx(i).toFixed(1)}" y="${twoLines ? H - 20 : H - 8}" text-anchor="middle" font-size="10.5" font-weight="${_now?'700':'400'}" fill="${_now?'#4ade80':'#a1a1aa'}">${b.ax !== undefined ? b.ax : b.label}</text>`;
+    if (b.ay) svg += `<text x="${cx(i).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="9.5" fill="#71717a">${b.ay}</text>`;
   });
   svg += `<polyline points="${pts.join(' ')}" fill="none" stroke="#e5e7eb" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>`;
   if (n <= 40) buckets.slice(0, nL).forEach((b, i) => { svg += `<circle cx="${cx(i).toFixed(1)}" cy="${y(b.cum).toFixed(1)}" r="${n > 24 ? 1.6 : 2.6}" fill="#1e1e24" stroke="#e5e7eb" stroke-width="1.4"/>`; });
@@ -5910,6 +5941,9 @@ document.addEventListener('keydown', e => {
     if (_isOpen('invConfirmEmpresa'))  { invCloseConfirmEmpresa(); return; }
     if (_isOpen('invConfirmPago'))     { invCloseConfirmPago(); return; }
 
+    // Avisos del análisis
+    if (_isOpen('anConfirmOverlay')) { _anConfirmDone(false); return; }
+
     // Aviso de elegir sesión del nuevo trade
     if (_isOpen('sesAddOverlay')) { closeSesAdd(); return; }
 
@@ -5918,6 +5952,9 @@ document.addEventListener('keydown', e => {
 
     // Lightbox
     if (_isOpen('lightboxOverlay')) { closeLightbox(); return; }
+
+    // Análisis de trades
+    if (_isOpen('anOverlay')) { anTopBack(); return; }
 
     // Avatar crop
     if (_isOpen('avatarCropOverlay')) { closeAvatarCrop(); return; }
@@ -5961,6 +5998,455 @@ document.addEventListener('keydown', e => {
     if (_isOpen('mDetallesExtra')) { const p=document.getElementById('mDetallesExtra'); p.style.display='none'; const bd=document.getElementById('mDetallesBackdrop'); if(bd) bd.style.display='none'; const btn=document.getElementById('mDetallesBtn'); if(btn) btn.textContent='▼ Más detalles'; return; }
   }
 });
+</script>
+
+<!-- ══ ANÁLISIS DE TRADES ══ -->
+<style>
+.an-overlay{display:none;position:fixed;inset:0;background:#0a0a0a;z-index:9995;flex-direction:column;}
+.an-overlay.open{display:flex;}
+.an-top{display:flex;align-items:center;gap:10px;padding:12px 16px;background:#111;border-bottom:1px solid #1e1e1e;flex-shrink:0;}
+.an-top button{background:#1e1e1e;border:none;color:#aaa;padding:7px 12px;border-radius:8px;cursor:pointer;font-size:12px;font-family:inherit;flex-shrink:0;}
+.an-title{flex:1;font-size:15px;font-weight:600;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.an-prog-txt{font-size:12px;color:#888;font-weight:600;flex-shrink:0;}
+.an-progbar{height:3px;background:#1a1a1a;flex-shrink:0;}
+.an-progbar i{display:block;height:100%;background:#4caf50;transition:width .25s;}
+.an-scroll{flex:1;overflow-y:auto;}
+.an-body{max-width:720px;margin:0 auto;padding:16px 14px 28px;display:flex;flex-direction:column;gap:12px;}
+.an-sec{font-size:10px;color:#888;letter-spacing:.6px;font-weight:600;text-transform:uppercase;margin-top:6px;}
+.an-seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.an-seg button{background:#1a1a1a;border:1px solid #2a2a2a;color:#888;border-radius:10px;padding:12px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;}
+.an-seg button.active{background:#14261a;border-color:#4caf50;color:#4caf50;}
+.an-pick{display:flex;align-items:center;justify-content:center;gap:12px;background:#161616;border:1px solid #222;border-radius:10px;padding:10px;}
+.an-pick input[type=month]{background:#222;border:1px solid #333;color:#fff;border-radius:8px;padding:8px 10px;font-size:16px;font-family:inherit;color-scheme:dark;}
+.an-pick button{background:#222;border:none;color:#aaa;width:34px;height:34px;border-radius:8px;font-size:18px;cursor:pointer;}
+.an-pick span{font-size:18px;font-weight:600;min-width:60px;text-align:center;}
+.an-note{font-size:11px;color:#888;text-align:center;}
+.an-start{background:#4caf50;color:#0a0a0a;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;}
+.an-start:disabled{opacity:.5;cursor:default;}
+.an-item{display:flex;align-items:center;gap:10px;background:#161616;border:1px solid #222;border-radius:10px;padding:10px 12px;}
+.an-item .an-it-t{flex:1;min-width:0;font-size:13px;font-weight:600;color:#ddd;}
+.an-item .an-it-s{font-size:11px;color:#777;font-weight:400;margin-top:2px;}
+.an-item button{background:#1e1e1e;border:1px solid #2a2a2a;color:#4caf50;border-radius:8px;padding:7px 11px;font-size:12px;font-weight:600;cursor:pointer;font-family:inherit;white-space:nowrap;}
+.an-card{background:#161616;border:1px solid #222;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;}
+.an-date{font-size:15px;font-weight:600;}
+.an-tags{display:flex;flex-wrap:wrap;gap:6px;}
+.an-tag{padding:4px 10px;border-radius:7px;font-size:11px;font-weight:600;border:1px solid #2a2a2a;color:#aaa;background:#1e1e1e;}
+.an-tag.ses{background:var(--ses-bg);color:var(--ses);border-color:var(--ses);}
+.an-tag.mod{background:#26193a;color:#b388ff;border-color:#9c6bff;}
+.an-tag.tp{background:#1b3a1c;color:#4caf50;border-color:#4caf50;}.an-tag.sl{background:#3a1b1b;color:#e53935;border-color:#e53935;}.an-tag.be{background:#0d2040;color:#2196f3;border-color:#2196f3;}
+.an-kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.an-kv div{background:#1c1c1c;border-radius:8px;padding:8px 10px;min-width:0;}
+.an-kv b{display:block;font-size:9px;color:#666;letter-spacing:.5px;font-weight:600;margin-bottom:3px;}
+.an-kv span{font-size:14px;font-weight:600;}
+.an-lbl{font-size:9px;color:#666;letter-spacing:.5px;font-weight:600;margin-bottom:4px;}
+.an-img{width:100%;border-radius:8px;cursor:zoom-in;display:block;max-height:420px;object-fit:contain;background:#0a0a0a;}
+.an-notes{font-size:13px;color:#ccc;white-space:pre-wrap;line-height:1.5;}
+.an-q{font-size:13px;font-weight:600;color:#fff;}
+.an-q span{font-size:11px;color:#777;font-weight:400;}
+.an-cals{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.an-cal{border-radius:10px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;border:1px solid #2a2a2a;background:#1a1a1a;color:#888;}
+.an-cal.buen.sel{background:#14261a;border-color:#4caf50;color:#4caf50;}
+.an-cal.mal.sel{background:#2a1212;border-color:#e53935;color:#e53935;}
+.chip.sel-an-buen{background:#14261a;color:#4caf50;border-color:#4caf50;}
+.chip.sel-an-mal{background:#2a1212;color:#ef5350;border-color:#e53935;}
+.an-nav{display:grid;grid-template-columns:1fr 2fr;gap:8px;position:sticky;bottom:0;padding-top:6px;background:linear-gradient(transparent,#0a0a0a 30%);}
+.an-nav button{border:none;border-radius:10px;padding:13px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;}
+.an-nav .an-prev{background:#1e1e1e;color:#aaa;}
+.an-nav .an-next{background:#4caf50;color:#0a0a0a;}
+.an-nav button:disabled{opacity:.35;cursor:default;}
+.an-filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.an-filters select{background:#1a1a1a;border:1px solid #2a2a2a;color:#ddd;border-radius:8px;padding:9px;font-size:14px;font-family:inherit;width:100%;}
+.an-filters select.active{border-color:var(--ses);color:var(--ses);}
+.an-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.an-stat{background:#161616;border:1px solid #222;border-radius:12px;padding:12px;min-width:0;}
+.an-stat b{display:block;font-size:10px;color:#888;letter-spacing:.4px;font-weight:600;margin-bottom:4px;}
+.an-stat span{font-size:22px;font-weight:700;}
+.an-stat small{display:block;font-size:11px;color:#777;margin-top:2px;}
+.an-row{display:grid;grid-template-columns:44px 1fr auto;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #1e1e1e;font-size:12px;}
+.an-row:last-child{border-bottom:none;}
+.an-bar{display:flex;height:8px;border-radius:99px;overflow:hidden;background:#222;}
+.an-bar i{display:block;height:100%;}
+.an-mot{display:flex;justify-content:space-between;gap:10px;font-size:12px;padding:5px 0;color:#ccc;}
+.an-mot b{color:#fff;}
+.an-mtable{width:100%;border-collapse:collapse;font-size:12px;}
+.an-mtable th{font-size:9px;color:#666;letter-spacing:.5px;text-align:right;padding:6px 4px;border-bottom:1px solid #222;font-weight:600;}
+.an-mtable th:first-child,.an-mtable td:first-child{text-align:left;}
+.an-mtable td{text-align:right;padding:8px 4px;border-bottom:1px solid #1a1a1a;white-space:nowrap;}
+.an-err{background:#161616;border:1px solid #2a1a1a;border-radius:10px;padding:10px 12px;font-size:12px;display:flex;flex-direction:column;gap:3px;}
+.an-err .an-err-h{display:flex;justify-content:space-between;gap:8px;font-weight:600;color:#ddd;}
+.an-err .an-err-m{color:#ef9a9a;}
+.an-empty{text-align:center;color:#666;font-size:12px;padding:20px 0;}
+</style>
+<div id="anOverlay" class="an-overlay" role="dialog" aria-modal="true" aria-labelledby="anTitle">
+  <div class="an-top"><button type="button" id="anBackBtn" onclick="anTopBack()">‹ Volver</button><div class="an-title" id="anTitle">Analizar</div><div class="an-prog-txt" id="anProgTxt"></div></div>
+  <div class="an-progbar" id="anProgBar" style="display:none;"><i id="anProgFill" style="width:0%"></i></div>
+  <div class="an-scroll" id="anScroll"><div class="an-body" id="anBody"></div></div>
+</div>
+<div class="confirm-overlay" id="anConfirmOverlay" role="dialog" aria-modal="true" aria-labelledby="anConfirmTitle" onclick="if(event.target===this)_anConfirmDone(false)">
+  <div class="confirm-box">
+    <h3 id="anConfirmTitle"></h3>
+    <p id="anConfirmText"></p>
+    <div class="confirm-actions">
+      <button type="button" class="confirm-cancel" onclick="_anConfirmDone(false)">Cancelar</button>
+      <button type="button" class="confirm-accept" id="anConfirmOk" onclick="_anConfirmDone(true)">Aceptar</button>
+    </div>
+  </div>
+</div>
+<script>
+// ══ ANÁLISIS DE TRADES ═════════════════════════════════════════
+// Cada análisis es de un periodo ('m:AAAA-MM' o 'y:AAAA') y guarda, por trade (day_key), la calificación y los motivos:
+// ANALISIS[pk] = { status:'progress'|'done', total, updated, answers:{ [day_key]: { c:'buen'|'mal', m:[motivos], r:resultado } } }
+// Se guarda en profiles.analisis (JSON) y una copia en este dispositivo (localStorage).
+const AN_OPTS = {
+  sl: { buen:{ label:'Buen SL', m:['SL estadístico','SL según mi BIAS'] }, mal:{ label:'Mal SL', m:['FOMO','Revange Trading','No cumple con mi estrategia','Fuera del buen horario'] } },
+  be: { buen:{ label:'Buen BE', m:['Está en un FVG condicional','SMT en contra','Ha llegado a mi DOL'] }, mal:{ label:'Mal BE', m:['Demasiado rápido'] } },
+  tp: { buen:{ label:'Buen TP', m:['Cumple con mi estrategia'] }, mal:{ label:'Mal TP', m:['No era buen trade'] } }
+};
+const AN_RES_LBL = { tp:'TP', sl:'SL', be:'BE' };
+let ANALISIS = {}, _anLoadedKey = null, _anHasCol = null, _anColWarned = false, _anSaveChain = Promise.resolve();
+let _anView = 'menu', _anMode = 'm', _anMonth = '', _anYear = TODAY_YEAR, _an = null, _anRes = null, _anF = { ses:'', mod:'' }, _anBusy = false;
+
+function _anLsKey(){ return currentUser ? 'tj_analisis_' + currentUser.id : 'tj_guest_analisis_v1'; }
+function _anReadLs(){ try { const o = JSON.parse(localStorage.getItem(_anLsKey()) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch(_) { return {}; } }
+function _anWriteLs(){ try { localStorage.setItem(_anLsKey(), JSON.stringify(ANALISIS)); } catch(_) {} }
+function _anParse(v){ try { const o = v ? JSON.parse(v) : null; return (o && typeof o === 'object') ? o : null; } catch(_) { return null; } }
+// Llamado desde loadProfile con la fila de profiles
+function _anFromProfile(data){
+  if(!data || !currentUser) return;
+  if(Object.prototype.hasOwnProperty.call(data, 'analisis')) { _anHasCol = true; ANALISIS = _anParse(data.analisis) || _anReadLs(); }
+  else { _anHasCol = false; ANALISIS = _anReadLs(); }
+  _anLoadedKey = _anLsKey(); _anWriteLs();
+}
+// Al abrir: traer la versión de la nube (por si se analizó desde otro dispositivo)
+async function _anRefresh(){
+  await _anSaveChain.catch(()=>{});
+  if(currentUser && _cachedToken) {
+    const uid = currentUser.id;
+    const rows = await _jFetchGet(`/rest/v1/profiles?id=eq.${uid}&select=analisis`);
+    if(!currentUser || currentUser.id !== uid) return;
+    if(Array.isArray(rows) && rows.length) {
+      _anHasCol = true;
+      const o = _anParse(rows[0].analisis);
+      if(o) { ANALISIS = o; _anWriteLs(); } else if(_anLoadedKey !== _anLsKey()) ANALISIS = _anReadLs();
+      _anLoadedKey = _anLsKey(); return;
+    }
+    if(rows && rows._fetchError && /analisis/i.test(rows.body || '')) _anHasCol = false;
+  }
+  if(_anLoadedKey !== _anLsKey()) { ANALISIS = _anReadLs(); _anLoadedKey = _anLsKey(); }
+}
+function _anPatch(value, uid){
+  return _sbFetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + uid, {
+    method:'PATCH',
+    headers:{ 'apikey':SUPABASE_KEY, 'Authorization':'Bearer ' + _cachedToken, 'Content-Type':'application/json', 'Prefer':'return=minimal' },
+    body: JSON.stringify({ analisis: value })
+  });
+}
+// Guardados en cola: siempre llegan en orden y suben el estado más reciente
+function _anSave(){
+  _anWriteLs();
+  if(_isGuest() || !currentUser || !_cachedToken || _anHasCol === false) return;
+  const uid = currentUser.id;
+  _anSaveChain = _anSaveChain.then(async () => {
+    if(!currentUser || currentUser.id !== uid || !_cachedToken) return;
+    try {
+      const r = await _anPatch(JSON.stringify(ANALISIS), uid);
+      if(r && r.ok) return;
+      const t = r ? await r.text().catch(()=>'') : '';
+      if(/analisis/i.test(t)) {
+        _anHasCol = false;
+        if(!_anColWarned) { _anColWarned = true; showToast('⚠️ Falta la columna "analisis" en Supabase — el análisis se guarda solo en este dispositivo', 'err'); }
+      } else showToast('❌ Error al guardar el análisis en la nube', 'err');
+    } catch(_) { showToast('❌ Sin conexión — el análisis se guardó solo en este dispositivo', 'err'); }
+  });
+}
+function _anReset(){ ANALISIS = {}; _anLoadedKey = null; _anHasCol = null; _an = null; _anRes = null; _anConfirmDone(false); closeAnalisis(); }
+function _anDeleteAll(){
+  try { localStorage.removeItem(_anLsKey()); } catch(_) {}
+  ANALISIS = {}; _an = null; _anRes = null; closeAnalisis();
+  if(currentUser && _cachedToken && _anHasCol !== false) {
+    const uid = currentUser.id;
+    _anSaveChain = _anSaveChain.then(() => (currentUser && currentUser.id === uid && _cachedToken) ? _anPatch(null, uid).catch(()=>{}) : null);
+  }
+}
+
+// ── Avisos (Promise<boolean>) ──
+let _anConfirmRes = null;
+function _anConfirm(title, text, okLabel){
+  return new Promise(res => {
+    if(_anConfirmRes) _anConfirmRes(false);
+    _anConfirmRes = res;
+    document.getElementById('anConfirmTitle').textContent = title;
+    document.getElementById('anConfirmText').textContent = text;
+    document.getElementById('anConfirmOk').textContent = okLabel || 'Aceptar';
+    document.getElementById('anConfirmOverlay').classList.add('open');
+  });
+}
+function _anConfirmDone(v){
+  const ov = document.getElementById('anConfirmOverlay'); if(ov) ov.classList.remove('open');
+  const r = _anConfirmRes; _anConfirmRes = null; if(r) r(!!v);
+}
+
+// ── Periodos y datos ──
+function _anPad(n){ return String(n).padStart(2, '0'); }
+function _anPk(){ return _anMode === 'm' ? 'm:' + _anMonth : 'y:' + _anYear; }
+function _anLabel(pk){ const v = pk.slice(2); if(pk[0] === 'm') { const [y, m] = v.split('-').map(Number); return MONTHS[m-1] + ' ' + y; } return 'Año ' + v; }
+function _anYearOf(pk){ return parseInt(pk.slice(2)); }
+function _anFmt(v){ v = Math.round((v || 0) * 100) / 100; return (v > 0 ? '+$' : v < 0 ? '-$' : '$') + Math.abs(v).toFixed(0); }
+function _anNorm(e){
+  let conds = [];
+  if(Array.isArray(e.condiciones)) conds = e.condiciones;
+  else if(typeof e.condiciones === 'string' && e.condiciones) { try { conds = JSON.parse(e.condiciones); } catch(_) {} }
+  return { resultado:e.resultado||null, eval:!!e.eval, funded:!!e.funded, sesion:e.sesion||null, modelo:e.modelo||null,
+    pnl:(e.pnl!==null&&e.pnl!==undefined&&e.pnl!=='') ? String(e.pnl) : '', hora:e.hora||'', condiciones:conds,
+    score:e.score||null, notas:e.notas||'', img_url:e.img_url||null, img:e.img_url||e.img||null };
+}
+// Trades con TP, SL o BE del periodo, del primero al último. null si no se pudieron leer.
+async function _anLoadTrades(pk){
+  await flushPendingSaves().catch(()=>{});
+  const y = _anYearOf(pk); let src;
+  if(y === YEAR) src = journal;
+  else if(_isGuest()) src = _guestLoadJournal(y);
+  else if(currentUser && _cachedToken) {
+    const rows = await _jFetchGet(`/rest/v1/journal_entries?user_id=eq.${currentUser.id}&year=eq.${y}&select=*`);
+    if(!Array.isArray(rows)) return null;
+    src = {}; rows.forEach(e => { src[e.day_key] = _anNorm(e); });
+  } else src = {};
+  const mm = pk[0] === 'm' ? parseInt(pk.split('-')[1]) : null;
+  const sel = {};
+  Object.keys(src).forEach(k => {
+    const e = src[k]; if(!e || !AN_OPTS[e.resultado]) return;
+    const p = k.split('-'); if(parseInt(p[0]) !== y || (mm && parseInt(p[1]) !== mm)) return;
+    sel[k] = 1;
+  });
+  return _exportSortedKeys(sel).map(k => ({ k, e: src[k] }));
+}
+// Respuesta válida (si el resultado del trade cambió después, hay que volver a analizarlo)
+function _anAnswer(pk, t){ const rec = ANALISIS[pk]; const a = rec && rec.answers && rec.answers[t.k]; return (a && a.r === t.e.resultado && (a.c === 'buen' || a.c === 'mal') && Array.isArray(a.m)) ? a : null; }
+
+// ── Abrir / cerrar / volver ──
+async function openAnalisis(){
+  closeProfile();
+  if(!_anMonth) _anMonth = TODAY_YEAR + '-' + _anPad(TODAY_MONTH + 1);
+  _anView = 'menu'; _an = null; _anRes = null;
+  document.getElementById('anOverlay').classList.add('open');
+  _anRenderMenu(true);
+  await _anRefresh();
+  if(_anView === 'menu' && document.getElementById('anOverlay').classList.contains('open')) _anRenderMenu();
+}
+function closeAnalisis(){ const ov = document.getElementById('anOverlay'); if(ov) ov.classList.remove('open'); _an = null; }
+function anTopBack(){
+  if(_anView === 'trade') {
+    const rec = _an && ANALISIS[_an.pk];
+    if(rec && Object.keys(rec.answers || {}).length) showToast('💾 Progreso guardado — puedes retomarlo desde Analizar', 'ok');
+    _an = null; _anView = 'menu'; _anRenderMenu(); return;
+  }
+  if(_anView === 'results') { _anRes = null; _anView = 'menu'; _anRenderMenu(); return; }
+  closeAnalisis();
+}
+function _anSetTop(title, prog){
+  document.getElementById('anTitle').textContent = title;
+  document.getElementById('anBackBtn').textContent = _anView === 'menu' ? '‹ Cerrar' : _anView === 'trade' ? '‹ Salir' : '‹ Volver';
+  document.getElementById('anProgTxt').textContent = prog ? prog.i + ' / ' + prog.n : '';
+  const bar = document.getElementById('anProgBar'); bar.style.display = prog ? '' : 'none';
+  if(prog) document.getElementById('anProgFill').style.width = (prog.done / prog.n * 100).toFixed(1) + '%';
+}
+
+// ── Menú: elegir periodo, retomar, ver guardados ──
+function anSetMode(m){ _anMode = m; _anRenderMenu(); }
+function anYear(d){ _anYear += d; _anRenderMenu(); }
+function anSetMonth(v){ if(v) _anMonth = v; _anRenderMenu(); }
+function _anRenderMenu(loading){
+  _anSetTop('Analizar', null);
+  const pk = _anPk(), rec = ANALISIS[pk];
+  const keys = Object.keys(ANALISIS).filter(k => ANALISIS[k] && ANALISIS[k].answers).sort((a, b) => _anYearOf(b) - _anYearOf(a) || b.localeCompare(a));
+  const prog = keys.filter(k => ANALISIS[k].status !== 'done' && Object.keys(ANALISIS[k].answers).length);
+  const done = keys.filter(k => ANALISIS[k].status === 'done');
+  const cnt = k => Object.keys(ANALISIS[k].answers).length;
+  const note = rec && rec.status === 'done' ? '✓ Este periodo ya está analizado' : rec && cnt(pk) ? `A medias: ${cnt(pk)} de ${rec.total || '?'} trades — al empezar se retoma donde lo dejaste` : '';
+  document.getElementById('anBody').innerHTML = `
+    <div class="an-sec">¿Qué quieres analizar?</div>
+    <div class="an-seg"><button type="button" class="${_anMode==='m'?'active':''}" aria-pressed="${_anMode==='m'}" onclick="anSetMode('m')">Mensualmente</button><button type="button" class="${_anMode==='y'?'active':''}" aria-pressed="${_anMode==='y'}" onclick="anSetMode('y')">Anualmente</button></div>
+    <div class="an-pick">${_anMode === 'm'
+      ? `<input type="month" aria-label="Mes a analizar" value="${_anMonth}" onchange="anSetMonth(this.value)"/>`
+      : `<button type="button" aria-label="Año anterior" onclick="anYear(-1)">‹</button><span>${_anYear}</span><button type="button" aria-label="Año siguiente" onclick="anYear(1)">›</button>`}</div>
+    ${note ? `<div class="an-note">${note}</div>` : ''}
+    <button type="button" class="an-start" onclick="anStart()" ${loading || _anBusy ? 'disabled' : ''}>${loading ? 'Cargando…' : 'Empezar análisis de ' + escHtml(_anLabel(pk))}</button>
+    ${prog.length ? `<div class="an-sec">A medias</div>${prog.map(k => `<div class="an-item"><div class="an-it-t">${escHtml(_anLabel(k))}<div class="an-it-s">${cnt(k)} de ${ANALISIS[k].total || '?'} trades analizados</div></div><button type="button" onclick="anResume('${k}')">Retomar análisis de ${escHtml(_anLabel(k))}</button></div>`).join('')}` : ''}
+    ${done.length ? `<div class="an-sec">Análisis guardados</div>${done.map(k => `<div class="an-item"><div class="an-it-t">${escHtml(_anLabel(k))}<div class="an-it-s">${cnt(k)} trades analizados</div></div><button type="button" onclick="anViewResults('${k}')">Ver resultados</button></div>`).join('')}` : ''}`;
+}
+async function anStart(){
+  if(_anBusy) return;
+  const pk = _anPk(), rec = ANALISIS[pk];
+  if(rec && rec.status === 'done') {
+    if(!await _anConfirm('Análisis ya guardado', `El análisis de ${_anLabel(pk)} ya está guardado. ¿Quieres rehacerlo de nuevo?`, 'Rehacer')) return;
+    if(!await _anConfirm('¿Seguro?', `Si aceptas, se borrará el análisis anterior de ${_anLabel(pk)} y empezarás desde el primer trade.`, 'Borrar y rehacer')) return;
+    delete ANALISIS[pk]; _anSave();
+  }
+  await _anBegin(pk);
+}
+function anResume(pk){ return _anBegin(pk); }
+async function _anBegin(pk){
+  if(_anBusy) return;
+  _anBusy = true; _anRenderMenu(true);
+  let trades;
+  try { trades = await _anLoadTrades(pk); } finally { _anBusy = false; }
+  if(!document.getElementById('anOverlay').classList.contains('open') || _anView !== 'menu') return;
+  if(trades === null) { showToast('⚠️ No se pudieron cargar los trades de ' + _anLabel(pk), 'err'); _anRenderMenu(); return; }
+  if(!trades.length) { showToast('No hay trades con TP, SL o BE en ' + _anLabel(pk), 'err'); _anRenderMenu(); return; }
+  const idx = trades.findIndex(t => !_anAnswer(pk, t));
+  if(idx < 0) { const rec = ANALISIS[pk]; if(rec && rec.status !== 'done') { rec.status = 'done'; _anSave(); } _anShowResults(pk, trades); return; }
+  _an = { pk, trades, idx, sel: null };
+  _anView = 'trade'; _anRenderTrade();
+}
+
+// ── Recorrido trade a trade ──
+function _anDone(){ return _an.trades.filter(t => _anAnswer(_an.pk, t)).length; }
+function _anRenderTrade(){
+  const t = _an.trades[_an.idx], e = t.e;
+  const a = _anAnswer(_an.pk, t);
+  _an.sel = a ? { c: a.c, m: [...a.m] } : { c: null, m: [] };
+  _anSetTop('Análisis · ' + _anLabel(_an.pk), { i: _an.idx + 1, n: _an.trades.length, done: _anDone() });
+  const [y, m, d] = t.k.split('-').map(x => parseInt(x));
+  const fecha = DAYS_ES[new Date(y, m-1, d).getDay()] + ', ' + d + ' de ' + MONTHS[m-1].toLowerCase() + ' de ' + y;
+  const pnl = e.pnl !== '' && e.pnl != null ? parseFloat(e.pnl) : null;
+  const score = (SCORES.find(s => s.k === e.score) || {}).label;
+  const conds = Array.isArray(e.condiciones) ? e.condiciones : [];
+  const img = _safeSrc(e.img || e.img_url);
+  document.getElementById('anBody').innerHTML = `
+    <div class="an-card">
+      <div class="an-date">${escHtml(fecha)}</div>
+      <div class="an-tags">
+        <span class="an-tag ${e.resultado}">${AN_RES_LBL[e.resultado]}</span>
+        ${e.sesion ? `<span class="an-tag ses">${escHtml(_sesLabel(e.sesion) || e.sesion)}</span>` : ''}
+        ${e.modelo ? `<span class="an-tag mod">${escHtml(_modeloLabel(e.modelo) || e.modelo)}</span>` : '<span class="an-tag">Sin modelo de entrada</span>'}
+        ${e.eval ? '<span class="an-tag">Eval</span>' : ''}${e.funded ? '<span class="an-tag">Funded</span>' : ''}
+      </div>
+      <div class="an-kv">
+        <div><b>P&L</b><span style="color:${pnl>0?'#4caf50':pnl<0?'#e53935':'#2196f3'}">${pnl === null || isNaN(pnl) ? '—' : _anFmt(pnl)}</span></div>
+        <div><b>HORA</b><span>${escHtml(e.hora || '—')}</span></div>
+        <div><b>PUNTUACIÓN</b><span>${escHtml(score || '—')}</span></div>
+      </div>
+      ${conds.length ? `<div><div class="an-lbl">CONDICIONES</div><div class="an-tags">${conds.map(c => `<span class="fj-cond-chip">${escHtml(c)}</span>`).join('')}</div></div>` : ''}
+      ${img ? `<div><div class="an-lbl">IMAGEN</div><img class="an-img" src="${escHtml(img)}" alt="Gráfico del trade" onclick="anOpenImg()"/></div>` : ''}
+      <div><div class="an-lbl">NOTAS</div><div class="an-notes">${e.notas && e.notas.trim() ? escHtml(e.notas) : '<span style="color:#555;">Sin notas</span>'}</div></div>
+    </div>
+    <div class="an-card" id="anQ"></div>
+    <div class="an-nav"><button type="button" class="an-prev" onclick="anPrev()" ${_an.idx === 0 ? 'disabled' : ''}>‹ Anterior</button><button type="button" class="an-next" id="anNextBtn" onclick="anNext()"></button></div>`;
+  _anRenderQ();
+  document.getElementById('anScroll').scrollTop = 0;
+}
+function _anRenderQ(){
+  const t = _an.trades[_an.idx], r = t.e.resultado, o = AN_OPTS[r], sel = _an.sel;
+  const q = document.getElementById('anQ'); if(!q) return;
+  q.innerHTML = `
+    <div class="an-q">¿Cómo ha sido este ${AN_RES_LBL[r]}?</div>
+    <div class="an-cals">${['buen', 'mal'].map(c => `<button type="button" class="an-cal ${c}${sel.c === c ? ' sel' : ''}" aria-pressed="${sel.c === c}" onclick="anPickCal('${c}')">${o[c].label}</button>`).join('')}</div>
+    ${sel.c ? `<div class="an-q">¿Por qué? <span>(puedes marcar varios)</span></div>
+    <div class="chip-group">${o[sel.c].m.map((mo, i) => { const on = sel.m.includes(mo); return `<div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" class="chip${on ? ' sel-an-' + sel.c : ''}" aria-pressed="${on}" onclick="anToggleMot(${i})">${escHtml(mo)}</div>`; }).join('')}</div>` : ''}`;
+  const nb = document.getElementById('anNextBtn');
+  if(nb) { nb.textContent = _an.idx === _an.trades.length - 1 ? 'Guardar y finalizar ✓' : 'Guardar y siguiente ›'; nb.disabled = !(sel.c && sel.m.length); }
+}
+function anPickCal(c){ if(!_an) return; if(_an.sel.c !== c) _an.sel = { c, m: [] }; _anRenderQ(); }
+function anToggleMot(i){
+  if(!_an || !_an.sel.c) return;
+  const mo = AN_OPTS[_an.trades[_an.idx].e.resultado][_an.sel.c].m[i]; if(!mo) return;
+  const j = _an.sel.m.indexOf(mo); if(j > -1) _an.sel.m.splice(j, 1); else _an.sel.m.push(mo);
+  _anRenderQ();
+}
+function anOpenImg(){
+  if(!_an) return; const t = _an.trades[_an.idx];
+  const [y, m, d] = t.k.split('-').map(x => parseInt(x));
+  lightboxItems = [{ k: t.k, e: { ...t.e, img: t.e.img || t.e.img_url }, m, d, year: y }];
+  openLightbox(0);
+}
+function anPrev(){ if(!_an || _an.idx === 0) return; _an.idx--; _anRenderTrade(); }
+function anNext(){
+  if(!_an) return;
+  const sel = _an.sel; if(!sel.c || !sel.m.length) return;
+  const t = _an.trades[_an.idx], pk = _an.pk;
+  const rec = ANALISIS[pk] || (ANALISIS[pk] = { status: 'progress', answers: {} });
+  if(!rec.answers) rec.answers = {};
+  rec.answers[t.k] = { c: sel.c, m: [...sel.m], r: t.e.resultado };
+  rec.total = _an.trades.length; rec.updated = new Date().toISOString();
+  if(rec.status !== 'done') rec.status = 'progress';
+  const next = _an.trades.findIndex((x, i) => i > _an.idx && !_anAnswer(pk, x));
+  const pending = next > -1 ? next : _an.trades.findIndex(x => !_anAnswer(pk, x));
+  if(_an.idx < _an.trades.length - 1) { _anSave(); _an.idx++; _anRenderTrade(); return; }
+  if(pending > -1) { _anSave(); _an.idx = pending; _anRenderTrade(); showToast('Te falta algún trade por analizar', 'err'); return; }
+  rec.status = 'done'; _anSave();
+  showToast('✅ Análisis de ' + _anLabel(pk) + ' guardado', 'ok');
+  const trades = _an.trades; _an = null;
+  _anShowResults(pk, trades);
+}
+
+// ── Resultados ──
+async function anViewResults(pk){
+  if(_anBusy) return;
+  _anBusy = true; _anRenderMenu(true);
+  let trades;
+  try { trades = await _anLoadTrades(pk); } finally { _anBusy = false; }
+  if(!document.getElementById('anOverlay').classList.contains('open') || _anView !== 'menu') return;
+  if(trades === null) { showToast('⚠️ No se pudieron cargar los trades de ' + _anLabel(pk), 'err'); _anRenderMenu(); return; }
+  _anShowResults(pk, trades);
+}
+function _anShowResults(pk, trades){ _anRes = { pk, trades }; _anF = { ses: '', mod: '' }; _anView = 'results'; _anRenderResults(); document.getElementById('anScroll').scrollTop = 0; }
+function anSetF(k, v){ _anF[k] = v || ''; _anRenderResults(); }
+function _anRenderResults(){
+  const { pk, trades } = _anRes;
+  _anSetTop('Resultados · ' + _anLabel(pk), null);
+  const all = trades.map(t => ({ t, a: _anAnswer(pk, t) })).filter(x => x.a);
+  const pnlOf = x => { const v = parseFloat(x.t.e.pnl); return isNaN(v) ? 0 : v; };
+  const bySes = all.filter(x => !_anF.ses || x.t.e.sesion === _anF.ses);
+  const rows = bySes.filter(x => !_anF.mod || (_anF.mod === '__none' ? !x.t.e.modelo : x.t.e.modelo === _anF.mod));
+  const mal = rows.filter(x => x.a.c === 'mal'), buen = rows.filter(x => x.a.c === 'buen'), n = rows.length;
+  const pct = v => n ? Math.round(v / n * 100) : 0;
+  const sum = arr => arr.reduce((s, x) => s + pnlOf(x), 0);
+  const perdido = mal.reduce((s, x) => s + Math.min(0, pnlOf(x)), 0);
+  const sinAnalizar = trades.length - all.length;
+  const filt = `<div class="an-filters">
+      <select class="${_anF.ses ? 'active' : ''}" aria-label="Filtrar por sesión" onchange="anSetF('ses',this.value)"><option value="">Global (todas)</option>${SESIONES.map(s => `<option value="${s.k}"${_anF.ses === s.k ? ' selected' : ''}>${s.label}</option>`).join('')}</select>
+      <select class="${_anF.mod ? 'active' : ''}" aria-label="Filtrar por modelo de entrada" onchange="anSetF('mod',this.value)"><option value="">Todos los modelos</option>${MODELOS.map(s => `<option value="${s.k}"${_anF.mod === s.k ? ' selected' : ''}>${s.label}</option>`).join('')}<option value="__none"${_anF.mod === '__none' ? ' selected' : ''}>Sin modelo</option></select>
+    </div>`;
+  if(!n) { document.getElementById('anBody').innerHTML = filt + '<div class="an-empty">No hay trades analizados con este filtro.</div>'; return; }
+  // Por resultado
+  const resRows = ['sl', 'be', 'tp'].map(r => {
+    const b = rows.filter(x => x.t.e.resultado === r && x.a.c === 'buen').length, m = rows.filter(x => x.t.e.resultado === r && x.a.c === 'mal').length, tot = b + m;
+    if(!tot) return '';
+    return `<div class="an-row"><span class="an-tag ${r}" style="text-align:center;">${AN_RES_LBL[r]}</span><div class="an-bar"><i style="width:${b / tot * 100}%;background:#4caf50;"></i><i style="width:${m / tot * 100}%;background:#e53935;"></i></div><span><b style="color:#4caf50;">${b} bueno${b===1?'':'s'}</b> · <b style="color:#e53935;">${m} malo${m===1?'':'s'}</b></span></div>`;
+  }).join('');
+  // Motivos
+  const motHtml = ['sl', 'be', 'tp'].map(r => ['mal', 'buen'].map(c => {
+    const list = rows.filter(x => x.t.e.resultado === r && x.a.c === c); if(!list.length) return '';
+    const counts = AN_OPTS[r][c].m.map(mo => ({ mo, n: list.filter(x => x.a.m.includes(mo)).length })).filter(x => x.n).sort((p, q) => q.n - p.n);
+    return `<div class="an-card" style="gap:4px;"><div class="an-q" style="color:${c === 'mal' ? '#ef5350' : '#4caf50'};">${AN_OPTS[r][c].label} <span>(${list.length} trade${list.length === 1 ? '' : 's'} · ${_anFmt(sum(list))})</span></div>${counts.map(x => `<div class="an-mot"><span>${escHtml(x.mo)}</span><b>${x.n}</b></div>`).join('')}</div>`;
+  }).join('')).join('');
+  // Por modelo (respeta el filtro de sesión)
+  const modRows = [...MODELOS.map(m => ({ k: m.k, label: m.label })), { k: null, label: 'Sin modelo' }].map(md => {
+    const list = bySes.filter(x => (x.t.e.modelo || null) === md.k); if(!list.length) return '';
+    const m = list.filter(x => x.a.c === 'mal').length, p = sum(list);
+    return `<tr><td>${md.label}</td><td>${list.length}</td><td style="color:#4caf50;">${list.length - m}</td><td style="color:#e53935;">${m}</td><td>${Math.round(m / list.length * 100)}%</td><td style="color:${p > 0 ? '#4caf50' : p < 0 ? '#e53935' : '#aaa'};">${_anFmt(p)}</td></tr>`;
+  }).join('');
+  // Lista de fallos
+  const errHtml = mal.map(x => {
+    const [y, mo, d] = x.t.k.split('-').map(v => parseInt(v)); const e = x.t.e;
+    return `<div class="an-err"><div class="an-err-h"><span>${d} ${MONTHS[mo-1].slice(0, 3)} ${y} · ${AN_RES_LBL[e.resultado]}${e.sesion ? ' · ' + escHtml(_sesLabel(e.sesion)) : ''}${e.modelo ? ' · ' + escHtml(_modeloLabel(e.modelo)) : ''}</span><span style="color:${pnlOf(x) > 0 ? '#4caf50' : pnlOf(x) < 0 ? '#e53935' : '#aaa'};">${_anFmt(pnlOf(x))}</span></div><div class="an-err-m">${x.a.m.map(escHtml).join(' · ')}</div></div>`;
+  }).join('');
+  document.getElementById('anBody').innerHTML = `${filt}
+    ${sinAnalizar ? `<div class="an-note">${sinAnalizar} trade${sinAnalizar === 1 ? '' : 's'} del periodo sin analizar (añadidos o cambiados después).</div>` : ''}
+    <div class="an-stats">
+      <div class="an-stat"><b>FALLOS POR CULPA MÍA</b><span style="color:#e53935;">${mal.length}</span><small>${pct(mal.length)}% de ${n} trades</small></div>
+      <div class="an-stat"><b>TRADES BIEN HECHOS</b><span style="color:#4caf50;">${buen.length}</span><small>${pct(buen.length)}% de ${n} trades</small></div>
+      <div class="an-stat"><b>DINERO PERDIDO POR ERRORES</b><span style="color:${perdido < 0 ? '#e53935' : '#aaa'};">${_anFmt(perdido)}</span><small>P&L de los trades malos: ${_anFmt(sum(mal))}</small></div>
+      <div class="an-stat"><b>P&L DE TRADES BUENOS</b><span style="color:${sum(buen) > 0 ? '#4caf50' : sum(buen) < 0 ? '#e53935' : '#aaa'};">${_anFmt(sum(buen))}</span><small>Lo que no dependía de ti</small></div>
+    </div>
+    <div class="an-sec">Por resultado</div>
+    <div class="an-card" style="gap:0;padding:6px 14px;">${resRows}</div>
+    <div class="an-sec">Motivos</div>
+    ${motHtml}
+    <div class="an-sec">Por modelo de entrada${_anF.ses ? ' · ' + escHtml(_sesLabel(_anF.ses)) : ''}</div>
+    <div class="an-card" style="padding:8px 12px;overflow-x:auto;"><table class="an-mtable"><thead><tr><th>MODELO</th><th>TRADES</th><th>BUENOS</th><th>MALOS</th><th>% FALLO</th><th>P&L</th></tr></thead><tbody>${modRows}</tbody></table></div>
+    ${mal.length ? `<div class="an-sec">Trades con fallo (${mal.length})</div>${errHtml}` : ''}`;
+}
 </script>
 
 </body>
