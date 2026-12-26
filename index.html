@@ -3125,7 +3125,12 @@ function _commitImgOtherYear(k, src){
     [{ user_id: currentUser.id, day_key: k, year: parseInt(parts[0]), month: parseInt(parts[1])||0, img_url: src }]
   ).then(r => { if(r && r.ok) showToast('☁️ Imagen guardada','ok'); else showToast('❌ Error al guardar la imagen','err'); });
 }
-function removeImg(k){
+// Eliminar imagen: pide confirmación con un aviso dentro de la app (la imagen también se borra del almacenamiento)
+async function removeImg(k){
+  if(!await _anConfirm('¿Eliminar imagen?', 'Se eliminará la imagen de este trade. No se puede deshacer.', 'Eliminar')) return;
+  _removeImgNow(k);
+}
+function _removeImgNow(k){
   if(!journal[k]) journal[k]={};
   if(!Object.prototype.hasOwnProperty.call(_prevSnapshot,k)) _prevSnapshot[k]=Object.keys(journal[k]).length?JSON.parse(JSON.stringify(journal[k])):null;
   journal[k].img=null; journal[k].img_url=null;
@@ -6081,6 +6086,17 @@ document.addEventListener('keydown', e => {
 .an-pick button{background:#222;border:none;color:#aaa;width:34px;height:34px;border-radius:8px;font-size:18px;cursor:pointer;}
 .an-pick span{font-size:18px;font-weight:600;min-width:60px;text-align:center;}
 .an-note{font-size:11px;color:#888;text-align:center;}
+.an-months{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+@media(max-width:520px){.an-months{grid-template-columns:repeat(3,1fr);}}
+.an-mb{background:#1a1a1a;border:1px solid #2a2a2a;color:#e0e0e0;border-radius:10px;padding:13px 4px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:58px;justify-content:center;}
+.an-mb small{font-size:10px;font-weight:500;color:#777;}
+.an-mb.now{border-color:#2a5a2a;}
+.an-mb.now small{color:#4caf50;}
+.an-mb.prog{border-color:#7a5200;color:#ffa000;}
+.an-mb.prog small{color:#c98a1a;}
+.an-mb.done{background:#121212;border-color:#1c1c1c;color:#555;}
+.an-mb.done small{color:#4a4a4a;}
+.an-mb:disabled{opacity:.5;cursor:default;}
 .an-start{background:#4caf50;color:#0a0a0a;border:none;border-radius:10px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;}
 .an-start:disabled{opacity:.5;cursor:default;}
 .an-item{display:flex;align-items:center;gap:10px;background:#161616;border:1px solid #222;border-radius:10px;padding:10px 12px;}
@@ -6321,22 +6337,28 @@ function _anSetTop(title, prog){
 function anSetMode(m){ _anMode = m; _anRenderMenu(); }
 function anYear(d){ _anYear += d; _anRenderMenu(); }
 function anSetMonth(v){ if(v) _anMonth = v; _anRenderMenu(); }
+// Selector: año con flechas y los 12 meses; al pulsar un mes empieza (o se retoma) su análisis.
+// Los meses ya analizados salen en gris y, al pulsarlos, piden confirmación para rehacerlos.
+function anPickMonth(m){ if(_anBusy) return; _anMode = 'm'; _anMonth = _anYear + '-' + _anPad(m); anStart(); }
 function _anRenderMenu(loading){
   _anSetTop('Analizar', null);
-  const pk = _anPk(), rec = ANALISIS[pk];
   const keys = Object.keys(ANALISIS).filter(k => ANALISIS[k] && ANALISIS[k].answers).sort((a, b) => _anYearOf(b) - _anYearOf(a) || b.localeCompare(a));
-  const prog = keys.filter(k => ANALISIS[k].status !== 'done' && Object.keys(ANALISIS[k].answers).length);
-  const done = keys.filter(k => ANALISIS[k].status === 'done');
   const cnt = k => Object.keys(ANALISIS[k].answers).length;
-  const note = rec && rec.status === 'done' ? '✓ Este periodo ya está analizado' : rec && cnt(pk) ? `A medias: ${cnt(pk)} de ${rec.total || '?'} trades — al empezar se retoma donde lo dejaste` : '';
+  const prog = keys.filter(k => ANALISIS[k].status !== 'done' && cnt(k));
+  const done = keys.filter(k => ANALISIS[k].status === 'done');
+  const dis = loading || _anBusy ? 'disabled' : '';
+  const months = MONTHS.map((nm, i) => {
+    const pk = 'm:' + _anYear + '-' + _anPad(i + 1), rec = ANALISIS[pk];
+    const st = rec && rec.status === 'done' ? 'done' : (rec && rec.answers && cnt(pk)) ? 'prog' : '';
+    const isNow = _anYear === TODAY_YEAR && i === TODAY_MONTH;
+    const sub = st === 'done' ? '✓ Analizado' : st === 'prog' ? `A medias · ${cnt(pk)}/${rec.total || '?'}` : isNow ? 'Este mes' : '';
+    const lbl = st === 'done' ? `${nm} ${_anYear}, ya analizado. Pulsa para rehacerlo` : st === 'prog' ? `${nm} ${_anYear}, a medias. Pulsa para retomarlo` : `Analizar ${nm} ${_anYear}`;
+    return `<button type="button" class="an-mb${st ? ' ' + st : ''}${isNow ? ' now' : ''}" aria-label="${lbl}" onclick="anPickMonth(${i + 1})" ${dis}>${nm}${sub ? `<small>${sub}</small>` : ''}</button>`;
+  }).join('');
   document.getElementById('anBody').innerHTML = `
-    <div class="an-sec">¿Qué quieres analizar?</div>
-    <div class="an-seg"><button type="button" class="${_anMode==='m'?'active':''}" aria-pressed="${_anMode==='m'}" onclick="anSetMode('m')">Mensualmente</button><button type="button" class="${_anMode==='y'?'active':''}" aria-pressed="${_anMode==='y'}" onclick="anSetMode('y')">Anualmente</button></div>
-    <div class="an-pick">${_anMode === 'm'
-      ? `<input type="month" aria-label="Mes a analizar" value="${_anMonth}" onchange="anSetMonth(this.value)"/>`
-      : `<button type="button" aria-label="Año anterior" onclick="anYear(-1)">‹</button><span>${_anYear}</span><button type="button" aria-label="Año siguiente" onclick="anYear(1)">›</button>`}</div>
-    ${note ? `<div class="an-note">${note}</div>` : ''}
-    <button type="button" class="an-start" onclick="anStart()" ${loading || _anBusy ? 'disabled' : ''}>${loading ? 'Cargando…' : 'Empezar análisis de ' + escHtml(_anLabel(pk))}</button>
+    <div class="an-pick"><button type="button" aria-label="Año anterior" onclick="anYear(-1)" ${dis}>‹</button><span>${_anYear}</span><button type="button" aria-label="Año siguiente" onclick="anYear(1)" ${dis}>›</button></div>
+    <div class="an-sec">${loading ? 'Cargando…' : 'Selecciona mes'}</div>
+    <div class="an-months">${months}</div>
     <button type="button" class="edit-cond-btn" style="align-self:center;font-size:11px;padding:6px 12px;" onclick="anOpenMotivos()">✏ Editar mis motivos de calificación</button>
     ${prog.length ? `<div class="an-sec">A medias</div>${prog.map(k => `<div class="an-item"><div class="an-it-t">${escHtml(_anLabel(k))}<div class="an-it-s">${cnt(k)} de ${ANALISIS[k].total || '?'} trades analizados</div></div><button type="button" onclick="anResume('${k}')">Retomar análisis de ${escHtml(_anLabel(k))}</button></div>`).join('')}` : ''}
     ${done.length ? `<div class="an-sec">Análisis guardados</div>${done.map(k => `<div class="an-item"><div class="an-it-t">${escHtml(_anLabel(k))}<div class="an-it-s">${cnt(k)} trades analizados</div></div><button type="button" onclick="anViewResults('${k}')">Ver resultados</button></div>`).join('')}` : ''}`;
