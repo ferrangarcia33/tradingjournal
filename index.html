@@ -493,6 +493,7 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
     <div style="width:80px;flex-shrink:0;"></div>
     <h1 style="position:absolute;left:50%;transform:translateX(-50%);font-size:22px;font-weight:600;color:#fff;letter-spacing:.3px;white-space:nowrap;">Trading Journal</h1>
     <div class="header-right">
+      <button class="icon-btn" id="reglasBtn" aria-label="Mis reglas de trading" title="Mis reglas de trading" onclick="openReglas()"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zM8 13h8v2H8v-2zm0 4h8v2H8v-2zm0-8h3v2H8V9z"/></svg></button>
       <button class="icon-btn" id="nav-perdidas-btn" aria-label="Pérdidas / Ganancias" title="Pérdidas / Ganancias" onclick="openInversiones()"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 6l2.29 2.29-4.88 4.88-4-4L2 16.59 3.41 18l6-6 4 4 6.3-6.29L22 12V6z"/></svg></button>
       <button class="icon-btn" aria-label="Amigos" onclick="openFriends()"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg><span class="notif-dot" id="notifDot" style="display:none;"></span></button>
       <button class="icon-btn" aria-label="Mi perfil" onclick="openProfile()"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></button>
@@ -1067,6 +1068,15 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
 // alter table profiles add column if not exists analisis text;
 // alter table profiles add column if not exists modelos text;
 //
+// -- Reglas de trading (privadas: solo su dueño puede leerlas):
+// create table if not exists reglas (
+//   user_id uuid primary key references auth.users(id) on delete cascade,
+//   contenido text,
+//   updated_at timestamptz default now()
+// );
+// alter table reglas enable row level security;
+// create policy "own rules" on reglas for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+//
 // ── POLÍTICA RLS para que un usuario pueda leer el journal de sus amigos ──
 // (ejecutar en SQL Editor; requerido para que "Ver journal de amigo" funcione)
 //
@@ -1236,6 +1246,7 @@ async function doLogout() {
   // si no, el temporizador se dispara sin token, revierte la última edición y muestra un error.
   await flushPendingSaves().catch(()=>{});
   if(typeof _anSaveChain!=='undefined') await _anSaveChain.catch(()=>{}); // guardados del análisis aún en vuelo
+  if(typeof _rgSaveChain!=='undefined') await _rgSaveChain.catch(()=>{}); // guardado de reglas aún en vuelo
   _manualLogout = true;
   _cachedToken = null;
   localStorage.removeItem('tj_guest_mode');
@@ -1266,6 +1277,7 @@ async function doLogout() {
   closeCondModal(); closeLightbox(); closeFriends(); closeFjDay(); closeFriendJournal(); closeCalRetirosModal(); closeConfirm(); closeDelData(); closeAvatarCrop(); closeSesAdd();
   invClosePerdidasModal(); invCloseEntryModal(); invCloseGananciaModal(); invClosePCatModal(); invCloseConfirmPerdida(); invCloseConfirmGanancia(); closeInversiones();
   if(typeof _anReset==='function') _anReset();
+  if(typeof _rgReset==='function') _rgReset();
   renderAll(); // limpiar del DOM los datos del usuario saliente
   closeProfile();
   document.querySelector('.app').style.display = 'none';
@@ -3965,6 +3977,7 @@ function execDelData(){
     sb.storage.from('avatars').remove([currentUser.id+'/avatar.jpg']).catch(()=>{});
   }
   if(typeof _anDeleteAll==='function') _anDeleteAll();
+  if(typeof _rgDeleteAll==='function') _rgDeleteAll();
   closeDelData();
   closeProfile();
   renderAll();
@@ -6017,6 +6030,7 @@ document.addEventListener('keydown', e => {
     // Modal condiciones
     if (_isOpen('condModal')) { closeCondModal(); return; }
     if (_isOpen('modeloModal')) { closeModeloModal(); return; }
+    if (_isOpen('reglasModal')) { if(_rgEditing) reglasCancel(); else closeReglas(); return; }
 
     // Modal detalle día del amigo
     if (_isOpen('fjDayOverlay')) { closeFjDay(); return; }
@@ -6144,11 +6158,16 @@ document.addEventListener('keydown', e => {
 // ANALISIS[pk] = { status:'progress'|'done', total, updated, answers:{ [day_key]: { c:'buen'|'mal', m:[motivos], r:resultado } } }
 // Se guarda en profiles.analisis (JSON) y una copia en este dispositivo (localStorage).
 const AN_OPTS = {
-  sl: { buen:{ label:'Buen SL', m:['SL estadístico','SL según mi BIAS'] }, mal:{ label:'Mal SL', m:['FOMO','Revange Trading','No cumple con mi estrategia','Fuera del buen horario'] } },
-  be: { buen:{ label:'Buen BE', m:['Está en un FVG condicional','SMT en contra','Ha llegado a mi DOL'] }, mal:{ label:'Mal BE', m:['Demasiado rápido'] } },
+  sl: { buen:{ label:'Buen SL', m:['SL estadístico','SL según mi BIAS'] }, mal:{ label:'Mal SL', m:['FOMO','Revange Trading','No cumple con mi estrategia','Fuera del buen horario','He acortado SL'] } },
+  be: { buen:{ label:'Buen BE', m:['Está en un FVG condicional','SMT en contra','Ha llegado a mi DOL'] }, mal:{ label:'Mal BE', m:['Demasiado rápido','He alargado TP'] } },
   tp: { buen:{ label:'Buen TP', m:['Cumple con mi estrategia'] }, mal:{ label:'Mal TP', m:['No era buen trade'] } }
 };
 const AN_RES_LBL = { tp:'TP', sl:'SL', be:'BE' };
+// Motivos propios de cada usuario: se guardan dentro de su ANALISIS (clave __motivos), así no hace falta otra columna.
+// Si un usuario no los ha editado, se usan los de AN_OPTS.
+function _anMotivos(r, c){ const mm = ANALISIS && ANALISIS.__motivos; const l = mm && mm[r] && mm[r][c]; return (Array.isArray(l) && l.length) ? l : AN_OPTS[r][c].m; }
+// Lista de chips de la pregunta: tus motivos + los ya marcados en este trade que hayas quitado después de la lista
+function _anQList(){ const r = _an.trades[_an.idx].e.resultado, base = _anMotivos(r, _an.sel.c); return [...base, ..._an.sel.m.filter(mo => !base.includes(mo))]; }
 let ANALISIS = {}, _anLoadedKey = null, _anHasCol = null, _anColWarned = false, _anSaveChain = Promise.resolve();
 let _anView = 'menu', _anMode = 'm', _anMonth = '', _anYear = TODAY_YEAR, _an = null, _anRes = null, _anF = { ses:'', mod:'' }, _anBusy = false;
 
@@ -6287,11 +6306,12 @@ function anTopBack(){
     _an = null; _anView = 'menu'; _anRenderMenu(); return;
   }
   if(_anView === 'results') { _anRes = null; _anView = 'menu'; _anRenderMenu(); return; }
+  if(_anView === 'motivos') { anCloseMotivos(); return; }
   closeAnalisis();
 }
 function _anSetTop(title, prog){
   document.getElementById('anTitle').textContent = title;
-  document.getElementById('anBackBtn').textContent = _anView === 'menu' ? '‹ Cerrar' : _anView === 'trade' ? '‹ Salir' : '‹ Volver';
+  document.getElementById('anBackBtn').textContent = _anView === 'menu' ? '‹ Cerrar' : _anView === 'trade' ? '‹ Salir' : _anView === 'motivos' ? '‹ Cancelar' : '‹ Volver';
   document.getElementById('anProgTxt').textContent = prog ? prog.i + ' / ' + prog.n : '';
   const bar = document.getElementById('anProgBar'); bar.style.display = prog ? '' : 'none';
   if(prog) document.getElementById('anProgFill').style.width = (prog.done / prog.n * 100).toFixed(1) + '%';
@@ -6317,6 +6337,7 @@ function _anRenderMenu(loading){
       : `<button type="button" aria-label="Año anterior" onclick="anYear(-1)">‹</button><span>${_anYear}</span><button type="button" aria-label="Año siguiente" onclick="anYear(1)">›</button>`}</div>
     ${note ? `<div class="an-note">${note}</div>` : ''}
     <button type="button" class="an-start" onclick="anStart()" ${loading || _anBusy ? 'disabled' : ''}>${loading ? 'Cargando…' : 'Empezar análisis de ' + escHtml(_anLabel(pk))}</button>
+    <button type="button" class="edit-cond-btn" style="align-self:center;font-size:11px;padding:6px 12px;" onclick="anOpenMotivos()">✏ Editar mis motivos de calificación</button>
     ${prog.length ? `<div class="an-sec">A medias</div>${prog.map(k => `<div class="an-item"><div class="an-it-t">${escHtml(_anLabel(k))}<div class="an-it-s">${cnt(k)} de ${ANALISIS[k].total || '?'} trades analizados</div></div><button type="button" onclick="anResume('${k}')">Retomar análisis de ${escHtml(_anLabel(k))}</button></div>`).join('')}` : ''}
     ${done.length ? `<div class="an-sec">Análisis guardados</div>${done.map(k => `<div class="an-item"><div class="an-it-t">${escHtml(_anLabel(k))}<div class="an-it-s">${cnt(k)} trades analizados</div></div><button type="button" onclick="anViewResults('${k}')">Ver resultados</button></div>`).join('')}` : ''}`;
 }
@@ -6387,15 +6408,15 @@ function _anRenderQ(){
   q.innerHTML = `
     <div class="an-q">¿Cómo ha sido este ${AN_RES_LBL[r]}?</div>
     <div class="an-cals">${['buen', 'mal'].map(c => `<button type="button" class="an-cal ${c}${sel.c === c ? ' sel' : ''}" aria-pressed="${sel.c === c}" onclick="anPickCal('${c}')">${o[c].label}</button>`).join('')}</div>
-    ${sel.c ? `<div class="an-q">¿Por qué? <span>(puedes marcar varios)</span></div>
-    <div class="chip-group">${o[sel.c].m.map((mo, i) => { const on = sel.m.includes(mo); return `<div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" class="chip${on ? ' sel-an-' + sel.c : ''}" aria-pressed="${on}" onclick="anToggleMot(${i})">${escHtml(mo)}</div>`; }).join('')}</div>` : ''}`;
+    ${sel.c ? `<div class="an-q" style="display:flex;justify-content:space-between;align-items:center;gap:8px;"><span style="color:#fff;font-size:13px;">¿Por qué? <span>(puedes marcar varios)</span></span><button type="button" class="edit-cond-btn" onclick="anOpenMotivos()">✏ Editar motivos</button></div>
+    <div class="chip-group">${_anQList().map((mo, i) => { const on = sel.m.includes(mo); return `<div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" class="chip${on ? ' sel-an-' + sel.c : ''}" aria-pressed="${on}" onclick="anToggleMot(${i})">${escHtml(mo)}</div>`; }).join('')}</div>` : ''}`;
   const nb = document.getElementById('anNextBtn');
   if(nb) { nb.textContent = _an.idx === _an.trades.length - 1 ? 'Guardar y finalizar ✓' : 'Guardar y siguiente ›'; nb.disabled = !(sel.c && sel.m.length); }
 }
 function anPickCal(c){ if(!_an) return; if(_an.sel.c !== c) _an.sel = { c, m: [] }; _anRenderQ(); }
 function anToggleMot(i){
   if(!_an || !_an.sel.c) return;
-  const mo = AN_OPTS[_an.trades[_an.idx].e.resultado][_an.sel.c].m[i]; if(!mo) return;
+  const mo = _anQList()[i]; if(!mo) return;
   const j = _an.sel.m.indexOf(mo); if(j > -1) _an.sel.m.splice(j, 1); else _an.sel.m.push(mo);
   _anRenderQ();
 }
@@ -6423,6 +6444,53 @@ function anNext(){
   showToast('✅ Análisis de ' + _anLabel(pk) + ' guardado', 'ok');
   const trades = _an.trades; _an = null;
   _anShowResults(pk, trades);
+}
+
+// ── Editor de motivos (cada usuario los suyos) ──
+let _anMotDraft = null, _anMotReturn = 'menu';
+function anOpenMotivos(){
+  _anMotReturn = _anView;
+  _anMotDraft = {}; ['sl', 'be', 'tp'].forEach(r => { _anMotDraft[r] = { buen: [..._anMotivos(r, 'buen')], mal: [..._anMotivos(r, 'mal')] }; });
+  _anView = 'motivos'; _anRenderMotivos(); document.getElementById('anScroll').scrollTop = 0;
+}
+function anCloseMotivos(){
+  _anMotDraft = null; _anView = _anMotReturn;
+  if(_anView === 'trade' && _an) { const sc = document.getElementById('anScroll').scrollTop; _anRenderTradeKeepSel(); document.getElementById('anScroll').scrollTop = sc; }
+  else { _anView = 'menu'; _anRenderMenu(); }
+}
+// Vuelve al trade sin perder lo que ya tenías marcado (aún sin guardar)
+function _anRenderTradeKeepSel(){ const sel = _an.sel; _anRenderTrade(); _an.sel = sel; _anRenderQ(); }
+function _anMotSync(){ document.querySelectorAll('#anBody .an-mot-in').forEach(inp => { const [r, c, i] = inp.dataset.p.split('|'); if(_anMotDraft[r] && _anMotDraft[r][c]) _anMotDraft[r][c][+i] = inp.value; }); }
+function anMotAdd(r, c){ _anMotSync(); _anMotDraft[r][c].push(''); _anRenderMotivos(); const ins = document.querySelectorAll(`#anBody .an-mot-in[data-p^="${r}|${c}|"]`); if(ins.length) ins[ins.length - 1].focus(); }
+function anMotDel(r, c, i){ _anMotSync(); _anMotDraft[r][c].splice(i, 1); _anRenderMotivos(); }
+function anMotReset(){ _anMotDraft = {}; ['sl', 'be', 'tp'].forEach(r => { _anMotDraft[r] = { buen: [...AN_OPTS[r].buen.m], mal: [...AN_OPTS[r].mal.m] }; }); _anRenderMotivos(); }
+function _anRenderMotivos(){
+  _anSetTop('Mis motivos de calificación', null);
+  const sec = (r, c) => `<div class="an-card" style="gap:8px;">
+      <div class="an-q" style="color:${c === 'mal' ? '#ef5350' : '#4caf50'};">${AN_OPTS[r][c].label}</div>
+      ${_anMotDraft[r][c].map((mo, i) => `<div class="cond-item"><span>${i + 1}.</span><input type="text" class="an-mot-in" data-p="${r}|${c}|${i}" aria-label="Motivo de ${AN_OPTS[r][c].label}" value="${escHtml(mo)}" placeholder="Escribe el motivo..."/><button type="button" class="cond-del" aria-label="Eliminar motivo" onclick="anMotDel('${r}','${c}',${i})">×</button></div>`).join('')}
+      <button type="button" class="add-cond-btn" style="margin-bottom:0;" onclick="anMotAdd('${r}','${c}')">+ Añadir motivo</button>
+    </div>`;
+  document.getElementById('anBody').innerHTML = `
+    <div class="an-note" style="text-align:left;">Estos son los motivos que te saldrán al calificar cada trade. Son solo tuyos: tus amigos tienen los suyos. Los análisis ya hechos conservan los motivos que marcaste.</div>
+    ${['sl', 'be', 'tp'].map(r => sec(r, 'buen') + sec(r, 'mal')).join('')}
+    <button type="button" class="ghost-btn" style="margin:0;" onclick="anMotReset()">Restaurar motivos por defecto</button>
+    <div class="an-nav"><button type="button" class="an-prev" onclick="anCloseMotivos()">Cancelar</button><button type="button" class="an-next" onclick="anSaveMotivos()">Guardar motivos</button></div>`;
+}
+function anSaveMotivos(){
+  _anMotSync();
+  const out = {};
+  for(const r of ['sl', 'be', 'tp']) {
+    out[r] = {};
+    for(const c of ['buen', 'mal']) {
+      const seen = new Set();
+      out[r][c] = _anMotDraft[r][c].map(v => String(v || '').trim()).filter(v => { const l = v.toLowerCase(); if(!v || seen.has(l)) return false; seen.add(l); return true; });
+      if(!out[r][c].length) { showToast('⚠️ ' + AN_OPTS[r][c].label + ' necesita al menos un motivo', 'err'); return; }
+    }
+  }
+  ANALISIS.__motivos = out; _anSave();
+  showToast('💾 Motivos guardados', 'ok');
+  anCloseMotivos();
 }
 
 // ── Resultados ──
@@ -6464,7 +6532,8 @@ function _anRenderResults(){
   // Motivos
   const motHtml = ['sl', 'be', 'tp'].map(r => ['mal', 'buen'].map(c => {
     const list = rows.filter(x => x.t.e.resultado === r && x.a.c === c); if(!list.length) return '';
-    const counts = AN_OPTS[r][c].m.map(mo => ({ mo, n: list.filter(x => x.a.m.includes(mo)).length })).filter(x => x.n).sort((p, q) => q.n - p.n);
+    const motAll = [..._anMotivos(r, c)]; list.forEach(x => x.a.m.forEach(mo => { if(!motAll.includes(mo)) motAll.push(mo); })); // incluye motivos que ya no están en tu lista
+    const counts = motAll.map(mo => ({ mo, n: list.filter(x => x.a.m.includes(mo)).length })).filter(x => x.n).sort((p, q) => q.n - p.n);
     return `<div class="an-card" style="gap:4px;"><div class="an-q" style="color:${c === 'mal' ? '#ef5350' : '#4caf50'};">${AN_OPTS[r][c].label} <span>(${list.length} trade${list.length === 1 ? '' : 's'} · ${_anFmt(sum(list))})</span></div>${counts.map(x => `<div class="an-mot"><span>${escHtml(x.mo)}</span><b>${x.n}</b></div>`).join('')}</div>`;
   }).join('')).join('');
   // Por modelo (respeta el filtro de sesión)
@@ -6493,6 +6562,215 @@ function _anRenderResults(){
     <div class="an-sec">Por modelo de entrada${_anF.ses ? ' · ' + escHtml(_sesLabel(_anF.ses)) : ''}</div>
     <div class="an-card" style="padding:8px 12px;overflow-x:auto;"><table class="an-mtable"><thead><tr><th>MODELO</th><th>TRADES</th><th>BUENOS</th><th>MALOS</th><th>% FALLO</th><th>P&L</th></tr></thead><tbody>${modRows}</tbody></table></div>
     ${mal.length ? `<div class="an-sec">Trades con fallo (${mal.length})</div>${errHtml}` : ''}`;
+}
+</script>
+
+<!-- ══ MIS REGLAS DE TRADING (privadas) ══ -->
+<style>
+.rg-list{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;}
+.rg-item{display:flex;gap:10px;align-items:flex-start;background:#1a1a1a;border:1px solid #222;border-left:3px solid #222;border-radius:10px;padding:10px 12px;}
+.rg-item .rg-n{color:#4caf50;font-weight:700;font-size:13px;min-width:20px;padding-top:1px;}
+.rg-item .rg-t{flex:1;font-size:14px;color:#ddd;line-height:1.45;white-space:pre-wrap;word-break:break-word;}
+.rg-ghead{display:flex;align-items:center;gap:7px;font-size:10px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;margin:6px 0 -2px 2px;}
+.rg-ghead:first-child{margin-top:0;}
+.rg-ghead i{width:8px;height:8px;border-radius:50%;display:inline-block;}
+.rg-ghead small{color:#555;font-weight:600;letter-spacing:0;}
+.rg-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+.rg-chip{padding:5px 12px;border-radius:99px;font-size:12px;font-weight:600;cursor:pointer;border:1px solid #2a2a2a;color:#888;background:#1a1a1a;font-family:inherit;display:inline-flex;align-items:center;gap:6px;}
+.rg-chip i{width:7px;height:7px;border-radius:50%;display:inline-block;}
+.rg-chip.active{color:#0a0a0a;}
+.rg-sec{font-size:10px;color:#888;letter-spacing:.6px;font-weight:600;text-transform:uppercase;margin:4px 0 8px;}
+.rg-edit{display:flex;gap:8px;align-items:flex-start;background:#1a1a1a;border-radius:8px;padding:8px 10px;border-left:3px solid #222;}
+.rg-edit > span{color:#555;font-size:12px;padding-top:8px;min-width:18px;}
+.rg-edit .rg-col{flex:1;display:flex;flex-direction:column;gap:6px;min-width:0;}
+.rg-edit textarea{background:transparent;border:none;color:#ddd;font-size:16px;font-family:inherit;resize:none;line-height:1.4;padding:5px 0;min-height:34px;overflow:hidden;width:100%;}
+.rg-edit textarea:focus{outline:none;}
+.rg-edit textarea::placeholder,.rg-cat input::placeholder{color:#444;}
+.rg-edit select{align-self:flex-start;max-width:100%;background:#222;border:1px solid #2e2e2e;color:#aaa;border-radius:7px;padding:4px 8px;font-size:13px;font-family:inherit;}
+.rg-cat{display:flex;gap:10px;align-items:center;background:#1a1a1a;border-radius:8px;padding:7px 10px;}
+.rg-cat button.rg-dot{width:22px;height:22px;border-radius:50%;border:2px solid #0a0a0a;outline:1px solid #333;cursor:pointer;flex-shrink:0;padding:0;}
+.rg-cat input{flex:1;background:transparent;border:none;color:#ddd;font-size:16px;font-family:inherit;min-width:0;}
+.rg-cat input:focus{outline:none;}
+.rg-lock{font-size:11px;color:#5a9ad0;background:#0d1a2e;border:1px solid #1a3a5a;border-radius:8px;padding:7px 10px;margin-bottom:14px;}
+</style>
+<div class="modal-overlay" id="reglasModal" role="dialog" aria-modal="true" aria-labelledby="reglasTitle" onclick="if(event.target===this)closeReglas()">
+  <div class="modal-sheet" style="max-width:560px;max-height:85vh;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px;">
+      <h3 id="reglasTitle" style="margin:0;">📜 Mis reglas de trading</h3>
+      <button type="button" class="edit-cond-btn" id="reglasEditBtn" onclick="reglasEdit()">✏ Editar</button>
+    </div>
+    <div class="rg-lock">🔒 Solo tú puedes ver tus reglas. Tus amigos no tienen acceso a ellas.</div>
+    <div id="reglasBody"></div>
+    <div class="modal-actions" id="reglasActions"></div>
+  </div>
+</div>
+<script>
+// Reglas de trading de cada usuario. Se guardan en la tabla `reglas` (una fila por usuario, RLS: solo su dueño),
+// no en `profiles`, que otros usuarios pueden leer (nickname/foto). Copia local por si la tabla aún no existe.
+// Formato: { v:2, cats:[{id,label,color}], items:[{t:texto, c:id de filtro o null}] }. Las listas antiguas (array de textos) se leen como "Sin filtro".
+const RG_COLORS = ['#4caf50','#2196f3','#ffa000','#e53935','#9c6bff','#2dd4bf','#f472b6','#facc15'];
+let REGLAS = { cats: [], items: [] }, _rgEditing = false, _rgDraft = null, _rgFilter = '', _rgLoadedKey = null, _rgNoTable = false, _rgWarned = false, _rgSaveChain = Promise.resolve();
+function _rgLsKey(){ return currentUser ? 'tj_reglas_' + currentUser.id : 'tj_guest_reglas_v1'; }
+function _rgNorm(o){
+  if(Array.isArray(o)) return { cats: [], items: o.filter(x => typeof x === 'string' && x.trim()).map(t => ({ t, c: null })) };
+  if(!o || typeof o !== 'object') return null;
+  const cats = (Array.isArray(o.cats) ? o.cats : []).filter(c => c && c.id && typeof c.label === 'string').map(c => ({ id: String(c.id), label: c.label, color: RG_COLORS.includes(c.color) ? c.color : RG_COLORS[0] }));
+  const ids = new Set(cats.map(c => c.id));
+  const items = (Array.isArray(o.items) ? o.items : []).filter(x => x && typeof x.t === 'string' && x.t.trim()).map(x => ({ t: x.t, c: ids.has(x.c) ? x.c : null }));
+  return { cats, items };
+}
+function _rgParse(v){ try { return v ? _rgNorm(JSON.parse(v)) : null; } catch(_) { return null; } }
+function _rgReadLs(){ return _rgParse(localStorage.getItem(_rgLsKey())); }
+function _rgWriteLs(){ try { localStorage.setItem(_rgLsKey(), JSON.stringify({ v: 2, ...REGLAS })); } catch(_) {} }
+function _rgWarnTable(){ _rgNoTable = true; if(!_rgWarned) { _rgWarned = true; showToast('⚠️ Falta la tabla "reglas" en Supabase — tus reglas se guardan solo en este dispositivo', 'err'); } }
+function _rgCat(id){ return REGLAS.cats.find(c => c.id === id) || null; }
+
+async function openReglas(){
+  _rgEditing = false; _rgDraft = null;
+  if(_rgLoadedKey !== _rgLsKey()) { REGLAS = _rgReadLs() || { cats: [], items: [] }; _rgLoadedKey = _rgLsKey(); _rgFilter = ''; }
+  document.getElementById('reglasModal').classList.add('open');
+  _rgRender();
+  await _rgSaveChain.catch(()=>{});
+  if(currentUser && _cachedToken && !_isGuest()) {
+    const uid = currentUser.id;
+    const rows = await _jFetchGet(`/rest/v1/reglas?user_id=eq.${uid}&select=contenido&limit=1`);
+    if(!currentUser || currentUser.id !== uid) return;
+    if(Array.isArray(rows)) {
+      _rgNoTable = false;
+      const a = rows.length ? _rgParse(rows[0].contenido) : null;
+      if(a) { REGLAS = a; _rgWriteLs(); }
+      if(!_rgEditing && document.getElementById('reglasModal').classList.contains('open')) _rgRender();
+    } else if(rows && rows._fetchError && (rows.status === 404 || /reglas/i.test(rows.body || ''))) _rgWarnTable();
+  }
+}
+function closeReglas(){ const m = document.getElementById('reglasModal'); if(m) m.classList.remove('open'); _rgEditing = false; _rgDraft = null; }
+function reglasSetFilter(id){ _rgFilter = id || ''; _rgRender(); }
+function reglasEdit(){
+  _rgDraft = JSON.parse(JSON.stringify(REGLAS));
+  if(!_rgDraft.items.length) _rgDraft.items.push({ t: '', c: _rgFilter || null });
+  _rgEditing = true; _rgRender();
+  setTimeout(() => { const t = document.querySelector('#reglasBody textarea'); if(t) t.focus(); }, 50);
+}
+function _rgAutoSize(t){ t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+
+// ── Vista (solo lectura) ──
+function _rgRender(){
+  const body = document.getElementById('reglasBody'), act = document.getElementById('reglasActions'), eb = document.getElementById('reglasEditBtn');
+  if(!body) return;
+  eb.style.display = _rgEditing ? 'none' : '';
+  if(_rgEditing) { _rgRenderEdit(); return; }
+  if(_rgFilter && !_rgCat(_rgFilter)) _rgFilter = '';
+  const { cats, items } = REGLAS;
+  const chip = (id, label, color, n) => { const on = _rgFilter === id; return `<button type="button" class="rg-chip${on ? ' active' : ''}" aria-pressed="${on}" style="${on ? `background:${color};border-color:${color};` : ''}" onclick="reglasSetFilter('${id}')">${id ? `<i style="background:${on ? '#0a0a0a' : color};"></i>` : ''}${escHtml(label)} <span style="opacity:.6;">${n}</span></button>`; };
+  const sinFiltro = items.filter(x => !x.c);
+  const chips = cats.length ? `<div class="rg-chips">${chip('', 'Todas', '#e0e0e0', items.length)}${cats.map(c => chip(c.id, c.label, c.color, items.filter(x => x.c === c.id).length)).join('')}</div>` : '';
+  const itemHtml = (x, n, color) => `<div class="rg-item" style="border-left-color:${color || '#222'};"><span class="rg-n" style="color:${color || '#4caf50'};">${n}.</span><div class="rg-t">${escHtml(x.t)}</div></div>`;
+  let list = '';
+  if(!items.length) list = `<div style="text-align:center;color:#555;font-size:13px;padding:22px 0;">Aún no has escrito tus reglas.<br>Pulsa «✏ Editar» para añadirlas.</div>`;
+  else if(_rgFilter) {
+    const c = _rgCat(_rgFilter), sel = items.filter(x => x.c === _rgFilter);
+    list = sel.length ? `<div class="rg-list">${sel.map((x, i) => itemHtml(x, i + 1, c.color)).join('')}</div>` : `<div style="text-align:center;color:#555;font-size:13px;padding:22px 0;">No hay reglas en «${escHtml(c.label)}».</div>`;
+  } else if(!cats.length) list = `<div class="rg-list">${items.map((x, i) => itemHtml(x, i + 1, null)).join('')}</div>`;
+  else {
+    // Todas: agrupadas por filtro, numeración seguida y cada grupo con su color
+    let n = 0; const groups = [...cats.map(c => ({ c, its: items.filter(x => x.c === c.id) })), { c: null, its: sinFiltro }].filter(g => g.its.length);
+    list = `<div class="rg-list">${groups.map(g => `<div class="rg-ghead" style="color:${g.c ? g.c.color : '#777'};"><i style="background:${g.c ? g.c.color : '#555'};"></i>${escHtml(g.c ? g.c.label : 'Sin filtro')} <small>${g.its.length}</small></div>${g.its.map(x => itemHtml(x, ++n, g.c ? g.c.color : null)).join('')}`).join('')}</div>`;
+  }
+  body.innerHTML = chips + list;
+  act.style.gridTemplateColumns = '1fr';
+  act.innerHTML = `<button type="button" class="btn-cancel-m" onclick="closeReglas()">Cerrar</button>`;
+}
+
+// ── Edición: filtros + reglas ──
+function _rgSync(){
+  if(!_rgDraft) return;
+  document.querySelectorAll('#reglasBody .rg-cat').forEach(row => { const c = _rgDraft.cats[+row.dataset.i]; if(c) c.label = row.querySelector('input').value; });
+  document.querySelectorAll('#reglasBody .rg-edit').forEach(row => { const x = _rgDraft.items[+row.dataset.i]; if(x) { x.t = row.querySelector('textarea').value; x.c = row.querySelector('select').value || null; } });
+}
+function _rgRenderEdit(){
+  const body = document.getElementById('reglasBody'), act = document.getElementById('reglasActions');
+  const d = _rgDraft;
+  const opts = sel => `<option value="">Sin filtro</option>${d.cats.map(c => `<option value="${escHtml(c.id)}"${sel === c.id ? ' selected' : ''}>${escHtml(c.label || '(sin nombre)')}</option>`).join('')}`;
+  const colorOf = id => { const c = d.cats.find(q => q.id === id); return c ? c.color : '#222'; };
+  body.innerHTML = `
+    <div class="rg-sec">Filtros</div>
+    <div class="cond-list" style="margin-bottom:8px;">${d.cats.map((c, i) => `<div class="rg-cat" data-i="${i}"><button type="button" class="rg-dot" style="background:${c.color};" aria-label="Cambiar color del filtro" title="Cambiar color" onclick="reglasCatColor(${i})"></button><input type="text" value="${escHtml(c.label)}" aria-label="Nombre del filtro" placeholder="Ej: Trades/Día, Horario, Qué NO hacer?" oninput="reglasCatName(${i},this.value)"/><button type="button" class="cond-del" aria-label="Eliminar filtro" onclick="reglasCatDel(${i})">×</button></div>`).join('') || '<div style="font-size:12px;color:#555;padding:2px 2px 6px;">Sin filtros. Crea uno para agrupar tus reglas (Trades/Día, Horario, Qué NO hacer?…).</div>'}</div>
+    <button type="button" class="add-cond-btn" onclick="reglasCatAdd()">+ Añadir filtro</button>
+    <div class="rg-sec">Reglas</div>
+    <div class="cond-list" id="reglasEditList">${d.items.map((x, i) => `<div class="rg-edit" data-i="${i}" style="border-left-color:${colorOf(x.c)};"><span>${i + 1}.</span><div class="rg-col"><textarea rows="1" aria-label="Regla ${i + 1}" placeholder="Escribe una regla..." oninput="_rgAutoSize(this)">${escHtml(x.t)}</textarea><select aria-label="Filtro de la regla ${i + 1}" onchange="reglasItemCat(${i},this)">${opts(x.c)}</select></div><button type="button" class="cond-del" aria-label="Eliminar regla" onclick="reglasDelRow(${i})">×</button></div>`).join('')}</div>
+    <button type="button" class="add-cond-btn" onclick="reglasAddRow()">+ Añadir regla</button>`;
+  body.querySelectorAll('textarea').forEach(_rgAutoSize);
+  act.style.gridTemplateColumns = '';
+  act.innerHTML = `<button type="button" class="btn-cancel-m" onclick="reglasCancel()">Cancelar</button><button type="button" class="btn-save-m" onclick="saveReglas()">Guardar reglas</button>`;
+}
+function reglasCatAdd(){
+  _rgSync();
+  const used = _rgDraft.cats.map(c => c.color);
+  _rgDraft.cats.push({ id: 'f' + Date.now().toString(36), label: '', color: RG_COLORS.find(c => !used.includes(c)) || RG_COLORS[_rgDraft.cats.length % RG_COLORS.length] });
+  _rgRenderEdit();
+  const ins = document.querySelectorAll('#reglasBody .rg-cat input'); if(ins.length) ins[ins.length - 1].focus();
+}
+function reglasCatName(i, v){ const c = _rgDraft.cats[i]; if(!c) return; c.label = v; document.querySelectorAll(`#reglasEditList select option[value="${CSS.escape(c.id)}"]`).forEach(o => o.textContent = v || '(sin nombre)'); }
+function reglasCatColor(i){ _rgSync(); const c = _rgDraft.cats[i]; if(!c) return; c.color = RG_COLORS[(RG_COLORS.indexOf(c.color) + 1) % RG_COLORS.length]; _rgRenderEdit(); }
+async function reglasCatDel(i){
+  _rgSync();
+  const c = _rgDraft.cats[i]; if(!c) return;
+  const n = _rgDraft.items.filter(x => x.c === c.id).length;
+  const nom = c.label.trim() || '(sin nombre)';
+  if(!await _anConfirm('¿Eliminar filtro?', `Se eliminará el filtro "${nom}".` + (n ? ` Sus ${n} regla${n === 1 ? '' : 's'} no se borran: quedarán "Sin filtro".` : ''), 'Eliminar')) return;
+  if(!_rgDraft) return;
+  _rgSync();
+  const j = _rgDraft.cats.findIndex(q => q.id === c.id); if(j < 0) return;
+  _rgDraft.cats.splice(j, 1); _rgDraft.items.forEach(x => { if(x.c === c.id) x.c = null; });
+  _rgRenderEdit();
+}
+function reglasItemCat(i, sel){ const x = _rgDraft.items[i]; if(!x) return; x.c = sel.value || null; const c = _rgDraft.cats.find(q => q.id === x.c); const row = sel.closest('.rg-edit'); if(row) row.style.borderLeftColor = c ? c.color : '#222'; }
+function reglasAddRow(){
+  _rgSync();
+  _rgDraft.items.push({ t: '', c: _rgFilter && _rgDraft.cats.some(c => c.id === _rgFilter) ? _rgFilter : null });
+  _rgRenderEdit();
+  const ts = document.querySelectorAll('#reglasEditList textarea'); if(ts.length) ts[ts.length - 1].focus();
+}
+// Eliminar una regla pide confirmación con un aviso dentro de la app (una fila vacía se quita sin preguntar)
+async function reglasDelRow(i){
+  _rgSync();
+  const x = _rgDraft.items[i]; if(!x) return;
+  const txt = x.t.trim();
+  if(txt && !await _anConfirm('¿Eliminar regla?', `Se eliminará la regla: "${txt.length > 120 ? txt.slice(0, 120) + '…' : txt}"`, 'Eliminar')) return;
+  if(!_rgDraft) return;
+  _rgSync();
+  const j = _rgDraft.items.indexOf(x); if(j < 0) return;
+  _rgDraft.items.splice(j, 1); _rgRenderEdit();
+}
+function reglasCancel(){ _rgEditing = false; _rgDraft = null; _rgRender(); }
+function saveReglas(){
+  _rgSync();
+  const cats = _rgDraft.cats.map(c => ({ ...c, label: c.label.trim() }));
+  if(cats.some(c => !c.label)) { showToast('⚠️ Ponle nombre a todos los filtros (o elimina los vacíos)', 'err'); return; }
+  const ids = new Set(cats.map(c => c.id));
+  REGLAS = { cats, items: _rgDraft.items.map(x => ({ t: x.t.trim(), c: ids.has(x.c) ? x.c : null })).filter(x => x.t) };
+  _rgEditing = false; _rgDraft = null; _rgWriteLs(); _rgRender();
+  if(_isGuest() || !currentUser || !_cachedToken) { showToast('💾 Reglas guardadas', 'ok'); return; }
+  const uid = currentUser.id;
+  _rgSaveChain = _rgSaveChain.then(async () => {
+    if(!currentUser || currentUser.id !== uid || !_cachedToken) return;
+    try {
+      const r = await _sbFetch(SUPABASE_URL + '/rest/v1/reglas?on_conflict=user_id', {
+        method:'POST',
+        headers:{ 'apikey':SUPABASE_KEY, 'Authorization':'Bearer ' + _cachedToken, 'Content-Type':'application/json', 'Prefer':'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify([{ user_id: uid, contenido: JSON.stringify({ v: 2, ...REGLAS }), updated_at: new Date().toISOString() }])
+      });
+      if(r && r.ok) { _rgNoTable = false; showToast('☁️ Reglas guardadas', 'ok'); return; }
+      const t = r ? await r.text().catch(()=>'') : '';
+      if((r && r.status === 404) || /reglas/i.test(t)) _rgWarnTable(); else showToast('❌ Error al guardar las reglas', 'err');
+    } catch(_) { showToast('❌ Sin conexión — las reglas se guardaron solo en este dispositivo', 'err'); }
+  });
+}
+function _rgReset(){ REGLAS = { cats: [], items: [] }; _rgLoadedKey = null; _rgNoTable = false; _rgFilter = ''; closeReglas(); }
+function _rgDeleteAll(){
+  try { localStorage.removeItem(_rgLsKey()); } catch(_) {}
+  REGLAS = { cats: [], items: [] }; _rgFilter = ''; closeReglas();
+  if(currentUser && _cachedToken) { const uid = currentUser.id; _rgSaveChain = _rgSaveChain.then(() => (currentUser && currentUser.id === uid && _cachedToken) ? _jFetch('DELETE', `/rest/v1/reglas?user_id=eq.${uid}`).catch(()=>{}) : null); }
 }
 </script>
 
