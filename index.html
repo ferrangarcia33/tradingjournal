@@ -6591,6 +6591,15 @@ function _anRenderResults(){
 .rg-cat button.rg-dot{width:22px;height:22px;border-radius:50%;border:2px solid #0a0a0a;outline:1px solid #333;cursor:pointer;flex-shrink:0;padding:0;}
 .rg-cat input{flex:1;background:transparent;border:none;color:#ddd;font-size:16px;font-family:inherit;min-width:0;}
 .rg-cat input:focus{outline:none;}
+.rg-pal{display:flex;flex-wrap:wrap;gap:10px;background:#141414;border:1px solid #2a2a2a;border-radius:10px;padding:10px 12px;margin:-2px 0 2px;}
+.rg-pal button{width:30px;height:30px;border-radius:50%;border:2px solid transparent;cursor:pointer;padding:0;}
+.rg-pal button.sel{border-color:#fff;box-shadow:0 0 0 2px #0a0a0a inset;}
+.rg-pal{align-items:center;}
+.rg-pal button.none{background:repeating-linear-gradient(45deg,#2a2a2a 0 4px,#1a1a1a 4px 8px);border:2px dashed #666;position:relative;}
+.rg-pal button.none::after{content:'';position:absolute;left:3px;right:3px;top:50%;height:2px;margin-top:-1px;background:#e53935;transform:rotate(-45deg);}
+.rg-pal button.none.sel{border:2px solid #fff;}
+.rg-pal-l{font-size:12px;color:#888;margin-left:-4px;}
+.rg-cat button.rg-dot.none{background:repeating-linear-gradient(45deg,#2a2a2a 0 3px,#1a1a1a 3px 6px);outline:1px dashed #666;}
 .rg-lock{font-size:11px;color:#5a9ad0;background:#0d1a2e;border:1px solid #1a3a5a;border-radius:8px;padding:7px 10px;margin-bottom:14px;}
 </style>
 <div class="modal-overlay" id="reglasModal" role="dialog" aria-modal="true" aria-labelledby="reglasTitle" onclick="if(event.target===this)closeReglas()">
@@ -6609,12 +6618,14 @@ function _anRenderResults(){
 // no en `profiles`, que otros usuarios pueden leer (nickname/foto). Copia local por si la tabla aún no existe.
 // Formato: { v:2, cats:[{id,label,color}], items:[{t:texto, c:id de filtro o null}] }. Las listas antiguas (array de textos) se leen como "Sin filtro".
 const RG_COLORS = ['#4caf50','#2196f3','#ffa000','#e53935','#9c6bff','#2dd4bf','#f472b6','#facc15'];
+let _rgPalOpen = -1; // filtro cuyo panel de colores está abierto
+const RG_NONE = '#9a9a9a'; // filtro "sin color" (color: null)
 let REGLAS = { cats: [], items: [] }, _rgEditing = false, _rgDraft = null, _rgFilter = '', _rgLoadedKey = null, _rgNoTable = false, _rgWarned = false, _rgSaveChain = Promise.resolve();
 function _rgLsKey(){ return currentUser ? 'tj_reglas_' + currentUser.id : 'tj_guest_reglas_v1'; }
 function _rgNorm(o){
   if(Array.isArray(o)) return { cats: [], items: o.filter(x => typeof x === 'string' && x.trim()).map(t => ({ t, c: null })) };
   if(!o || typeof o !== 'object') return null;
-  const cats = (Array.isArray(o.cats) ? o.cats : []).filter(c => c && c.id && typeof c.label === 'string').map(c => ({ id: String(c.id), label: c.label, color: RG_COLORS.includes(c.color) ? c.color : RG_COLORS[0] }));
+  const cats = (Array.isArray(o.cats) ? o.cats : []).filter(c => c && c.id && typeof c.label === 'string').map(c => ({ id: String(c.id), label: c.label, color: (c.color === null || c.color === '') ? null : (RG_COLORS.includes(c.color) ? c.color : RG_COLORS[0]) }));
   const ids = new Set(cats.map(c => c.id));
   const items = (Array.isArray(o.items) ? o.items : []).filter(x => x && typeof x.t === 'string' && x.t.trim()).map(x => ({ t: x.t, c: ids.has(x.c) ? x.c : null }));
   return { cats, items };
@@ -6648,7 +6659,7 @@ function reglasSetFilter(id){ _rgFilter = id || ''; _rgRender(); }
 function reglasEdit(){
   _rgDraft = JSON.parse(JSON.stringify(REGLAS));
   if(!_rgDraft.items.length) _rgDraft.items.push({ t: '', c: _rgFilter || null });
-  _rgEditing = true; _rgRender();
+  _rgEditing = true; _rgPalOpen = -1; _rgRender();
   setTimeout(() => { const t = document.querySelector('#reglasBody textarea'); if(t) t.focus(); }, 50);
 }
 function _rgAutoSize(t){ t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
@@ -6663,18 +6674,18 @@ function _rgRender(){
   const { cats, items } = REGLAS;
   const chip = (id, label, color, n) => { const on = _rgFilter === id; return `<button type="button" class="rg-chip${on ? ' active' : ''}" aria-pressed="${on}" style="${on ? `background:${color};border-color:${color};` : ''}" onclick="reglasSetFilter('${id}')">${id ? `<i style="background:${on ? '#0a0a0a' : color};"></i>` : ''}${escHtml(label)} <span style="opacity:.6;">${n}</span></button>`; };
   const sinFiltro = items.filter(x => !x.c);
-  const chips = cats.length ? `<div class="rg-chips">${chip('', 'Todas', '#e0e0e0', items.length)}${cats.map(c => chip(c.id, c.label, c.color, items.filter(x => x.c === c.id).length)).join('')}</div>` : '';
+  const chips = cats.length ? `<div class="rg-chips">${chip('', 'Todas', '#e0e0e0', items.length)}${cats.map(c => chip(c.id, c.label, c.color || RG_NONE, items.filter(x => x.c === c.id).length)).join('')}</div>` : '';
   const itemHtml = (x, n, color) => `<div class="rg-item" style="border-left-color:${color || '#222'};"><span class="rg-n" style="color:${color || '#4caf50'};">${n}.</span><div class="rg-t">${escHtml(x.t)}</div></div>`;
   let list = '';
   if(!items.length) list = `<div style="text-align:center;color:#555;font-size:13px;padding:22px 0;">Aún no has escrito tus reglas.<br>Pulsa «✏ Editar» para añadirlas.</div>`;
   else if(_rgFilter) {
     const c = _rgCat(_rgFilter), sel = items.filter(x => x.c === _rgFilter);
-    list = sel.length ? `<div class="rg-list">${sel.map((x, i) => itemHtml(x, i + 1, c.color)).join('')}</div>` : `<div style="text-align:center;color:#555;font-size:13px;padding:22px 0;">No hay reglas en «${escHtml(c.label)}».</div>`;
+    list = sel.length ? `<div class="rg-list">${sel.map((x, i) => itemHtml(x, i + 1, c.color || RG_NONE)).join('')}</div>` : `<div style="text-align:center;color:#555;font-size:13px;padding:22px 0;">No hay reglas en «${escHtml(c.label)}».</div>`;
   } else if(!cats.length) list = `<div class="rg-list">${items.map((x, i) => itemHtml(x, i + 1, null)).join('')}</div>`;
   else {
     // Todas: agrupadas por filtro, numeración seguida y cada grupo con su color
     let n = 0; const groups = [...cats.map(c => ({ c, its: items.filter(x => x.c === c.id) })), { c: null, its: sinFiltro }].filter(g => g.its.length);
-    list = `<div class="rg-list">${groups.map(g => `<div class="rg-ghead" style="color:${g.c ? g.c.color : '#777'};"><i style="background:${g.c ? g.c.color : '#555'};"></i>${escHtml(g.c ? g.c.label : 'Sin filtro')} <small>${g.its.length}</small></div>${g.its.map(x => itemHtml(x, ++n, g.c ? g.c.color : null)).join('')}`).join('')}</div>`;
+    list = `<div class="rg-list">${groups.map(g => `<div class="rg-ghead" style="color:${g.c ? (g.c.color || RG_NONE) : '#777'};"><i style="background:${g.c ? (g.c.color || RG_NONE) : '#555'};"></i>${escHtml(g.c ? g.c.label : 'Sin filtro')} <small>${g.its.length}</small></div>${g.its.map(x => itemHtml(x, ++n, g.c ? (g.c.color || RG_NONE) : null)).join('')}`).join('')}</div>`;
   }
   body.innerHTML = chips + list;
   act.style.gridTemplateColumns = '1fr';
@@ -6691,10 +6702,10 @@ function _rgRenderEdit(){
   const body = document.getElementById('reglasBody'), act = document.getElementById('reglasActions');
   const d = _rgDraft;
   const opts = sel => `<option value="">Sin filtro</option>${d.cats.map(c => `<option value="${escHtml(c.id)}"${sel === c.id ? ' selected' : ''}>${escHtml(c.label || '(sin nombre)')}</option>`).join('')}`;
-  const colorOf = id => { const c = d.cats.find(q => q.id === id); return c ? c.color : '#222'; };
+  const colorOf = id => { const c = d.cats.find(q => q.id === id); return c ? (c.color || '#555') : '#222'; };
   body.innerHTML = `
     <div class="rg-sec">Filtros</div>
-    <div class="cond-list" style="margin-bottom:8px;">${d.cats.map((c, i) => `<div class="rg-cat" data-i="${i}"><button type="button" class="rg-dot" style="background:${c.color};" aria-label="Cambiar color del filtro" title="Cambiar color" onclick="reglasCatColor(${i})"></button><input type="text" value="${escHtml(c.label)}" aria-label="Nombre del filtro" placeholder="Ej: Trades/Día, Horario, Qué NO hacer?" oninput="reglasCatName(${i},this.value)"/><button type="button" class="cond-del" aria-label="Eliminar filtro" onclick="reglasCatDel(${i})">×</button></div>`).join('') || '<div style="font-size:12px;color:#555;padding:2px 2px 6px;">Sin filtros. Crea uno para agrupar tus reglas (Trades/Día, Horario, Qué NO hacer?…).</div>'}</div>
+    <div class="cond-list" style="margin-bottom:8px;">${d.cats.map((c, i) => `<div class="rg-cat" data-i="${i}"><button type="button" class="rg-dot${c.color ? '' : ' none'}" style="${c.color ? `background:${c.color};` : ''}" aria-label="Elegir color del filtro" title="Elegir color" aria-expanded="${_rgPalOpen === i}" onclick="reglasCatColor(${i})"></button><input type="text" value="${escHtml(c.label)}" aria-label="Nombre del filtro" placeholder="Ej: Trades/Día, Horario, Qué NO hacer?" oninput="reglasCatName(${i},this.value)"/><button type="button" class="cond-del" aria-label="Eliminar filtro" onclick="reglasCatDel(${i})">×</button></div>${_rgPalOpen === i ? `<div class="rg-pal" role="group" aria-label="Elige un color">${RG_COLORS.map(col => `<button type="button" class="${c.color === col ? 'sel' : ''}" style="background:${col};" aria-label="Color ${col}" aria-pressed="${c.color === col}" onclick="reglasPickColor(${i},'${col}')"></button>`).join('')}<button type="button" class="none${!c.color ? ' sel' : ''}" aria-label="Sin color" title="Sin color" aria-pressed="${!c.color}" onclick="reglasPickColor(${i},null)"></button><span class="rg-pal-l">Sin color</span></div>` : ''}`).join('') || '<div style="font-size:12px;color:#555;padding:2px 2px 6px;">Sin filtros. Crea uno para agrupar tus reglas (Trades/Día, Horario, Qué NO hacer?…).</div>'}</div>
     <button type="button" class="add-cond-btn" onclick="reglasCatAdd()">+ Añadir filtro</button>
     <div class="rg-sec">Reglas</div>
     <div class="cond-list" id="reglasEditList">${d.items.map((x, i) => `<div class="rg-edit" data-i="${i}" style="border-left-color:${colorOf(x.c)};"><span>${i + 1}.</span><div class="rg-col"><textarea rows="1" aria-label="Regla ${i + 1}" placeholder="Escribe una regla..." oninput="_rgAutoSize(this)">${escHtml(x.t)}</textarea><select aria-label="Filtro de la regla ${i + 1}" onchange="reglasItemCat(${i},this)">${opts(x.c)}</select></div><button type="button" class="cond-del" aria-label="Eliminar regla" onclick="reglasDelRow(${i})">×</button></div>`).join('')}</div>
@@ -6711,7 +6722,9 @@ function reglasCatAdd(){
   const ins = document.querySelectorAll('#reglasBody .rg-cat input'); if(ins.length) ins[ins.length - 1].focus();
 }
 function reglasCatName(i, v){ const c = _rgDraft.cats[i]; if(!c) return; c.label = v; document.querySelectorAll(`#reglasEditList select option[value="${CSS.escape(c.id)}"]`).forEach(o => o.textContent = v || '(sin nombre)'); }
-function reglasCatColor(i){ _rgSync(); const c = _rgDraft.cats[i]; if(!c) return; c.color = RG_COLORS[(RG_COLORS.indexOf(c.color) + 1) % RG_COLORS.length]; _rgRenderEdit(); }
+// Tocar el círculo abre/cierra el panel con todos los colores; elegir uno lo aplica y cierra el panel
+function reglasCatColor(i){ _rgSync(); if(!_rgDraft.cats[i]) return; _rgPalOpen = _rgPalOpen === i ? -1 : i; _rgRenderEdit(); }
+function reglasPickColor(i, col){ _rgSync(); const c = _rgDraft.cats[i]; if(!c || (col !== null && !RG_COLORS.includes(col))) return; c.color = col; _rgPalOpen = -1; _rgRenderEdit(); } // col null = sin color
 async function reglasCatDel(i){
   _rgSync();
   const c = _rgDraft.cats[i]; if(!c) return;
@@ -6721,10 +6734,10 @@ async function reglasCatDel(i){
   if(!_rgDraft) return;
   _rgSync();
   const j = _rgDraft.cats.findIndex(q => q.id === c.id); if(j < 0) return;
-  _rgDraft.cats.splice(j, 1); _rgDraft.items.forEach(x => { if(x.c === c.id) x.c = null; });
+  _rgDraft.cats.splice(j, 1); _rgDraft.items.forEach(x => { if(x.c === c.id) x.c = null; }); _rgPalOpen = -1;
   _rgRenderEdit();
 }
-function reglasItemCat(i, sel){ const x = _rgDraft.items[i]; if(!x) return; x.c = sel.value || null; const c = _rgDraft.cats.find(q => q.id === x.c); const row = sel.closest('.rg-edit'); if(row) row.style.borderLeftColor = c ? c.color : '#222'; }
+function reglasItemCat(i, sel){ const x = _rgDraft.items[i]; if(!x) return; x.c = sel.value || null; const c = _rgDraft.cats.find(q => q.id === x.c); const row = sel.closest('.rg-edit'); if(row) row.style.borderLeftColor = c ? (c.color || '#555') : '#222'; }
 function reglasAddRow(){
   _rgSync();
   _rgDraft.items.push({ t: '', c: _rgFilter && _rgDraft.cats.some(c => c.id === _rgFilter) ? _rgFilter : null });
