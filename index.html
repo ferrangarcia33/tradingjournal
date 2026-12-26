@@ -844,6 +844,20 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
   </div>
 </div>
 
+<!-- MODAL EDITAR MODELOS DE ENTRADA -->
+<div class="modal-overlay" id="modeloModal" onclick="if(event.target===this)closeModeloModal()">
+  <div class="modal-sheet">
+    <h3>✏ Mis modelos de entrada</h3>
+    <p>Edita, añade o elimina tus modelos de entrada. Los trades ya guardados conservan el nombre que tenían.</p>
+    <div class="cond-list" id="modeloList"></div>
+    <button class="add-cond-btn" onclick="addModeloRow()">+ Añadir nuevo modelo</button>
+    <div class="modal-actions">
+      <button class="btn-cancel-m" onclick="closeModeloModal()">Cancelar</button>
+      <button class="btn-save-m" onclick="saveModelos()">Guardar cambios</button>
+    </div>
+  </div>
+</div>
+
 <!-- FRIEND JOURNAL VIEW -->
 <div class="fj-overlay" id="fjOverlay">
   <div class="fj-topbar">
@@ -1051,6 +1065,7 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
 // -- Modelo de entrada (Judas / Continuación / Mech model) y análisis de trades:
 // alter table journal_entries add column if not exists modelo text;
 // alter table profiles add column if not exists analisis text;
+// alter table profiles add column if not exists modelos text;
 //
 // ── POLÍTICA RLS para que un usuario pueda leer el journal de sus amigos ──
 // (ejecutar en SQL Editor; requerido para que "Ver journal de amigo" funcione)
@@ -1237,6 +1252,7 @@ async function doLogout() {
   removeAvatar(); // solo resetea la UI: currentUser y _cachedToken ya son null
   journal = {};
   CONDITIONS = ['Dol claro','Liquidity Sweep / SMT','Reacción a FVG','IFVG','CISD'];
+  MODELOS = MODELOS_DEF.slice(); _noModelosCol = null; closeModeloModal();
   invPerdidas = []; invPcats = JSON.parse(JSON.stringify(INV_DEF_PCATS)); invPNextId = 1;
   invGanancias = []; invGcats = JSON.parse(JSON.stringify(INV_DEF_GCATS)); invGNextId = 1;
   _invSnapshot = null; _invDirty = false; // un guardado de Pérdidas/Ganancias aún en vuelo no debe revertir (restaurar) los datos del usuario saliente ni bloquear la carga del siguiente
@@ -1271,6 +1287,8 @@ async function loadProfile(user) {
       renderProfileUI();
       if(userProfile.avatar_url) { applyAvatar(userProfile.avatar_url); }
       if(data.conditions){ try{ CONDITIONS=JSON.parse(data.conditions); }catch(_){} }
+      if(Object.prototype.hasOwnProperty.call(data,'modelos')){ _noModelosCol=false; let _ml=null; try{ _ml=data.modelos?JSON.parse(data.modelos):null; }catch(_){} if(Array.isArray(_ml)) { MODELOS=_ml; _modelosWriteLs(); } else { const _l=_modelosReadLs(); if(_l) MODELOS=_l; } }
+      else { _noModelosCol=true; const _l=_modelosReadLs(); if(_l) MODELOS=_l; }
       if(typeof _anFromProfile==='function') _anFromProfile(data);
     }
   } catch(e) {}
@@ -1739,6 +1757,7 @@ function startApp(user) {
     journal = _guestLoadJournal(YEAR);
     _guestLoadInv();
     _guestLoadConds();
+    { const _l=_modelosReadLs(); if(_l) MODELOS=_l; }
     renderAll();
     _hideLoadingSplash();
   }
@@ -1752,8 +1771,16 @@ function startApp(user) {
 const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const DAYS_ES = ['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
 const SESIONES = [{k:'londres',label:'Londres'},{k:'ny',label:'NY'},{k:'asia',label:'Asia'},{k:'open',label:'Open'}];
-const MODELOS = [{k:'judas',label:'Judas'},{k:'continuacion',label:'Continuación'},{k:'mech',label:'Mech model'}];
-function _modeloLabel(v){ return (MODELOS.find(x=>x.k===v)||{label:''}).label; }
+// Modelos de entrada: lista editable (como las condiciones). Cada trade guarda el nombre del modelo.
+const MODELOS_DEF = ['Judas','Continuación','Mech model'];
+let MODELOS = MODELOS_DEF.slice();
+const _MODELO_LEGACY = { judas:'Judas', continuacion:'Continuación', mech:'Mech model' }; // trades guardados con la primera versión (claves internas)
+function _modeloLabel(v){ return v ? (_MODELO_LEGACY[v] || String(v)) : ''; }
+const LS_MODELOS_KEY = 'tj_guest_modelos_v1';
+let _noModelosCol = null; // null = desconocido; true si profiles no tiene la columna `modelos`
+function _modelosLsKey(){ return currentUser ? 'tj_modelos_' + currentUser.id : LS_MODELOS_KEY; }
+function _modelosReadLs(){ try { const a = JSON.parse(localStorage.getItem(_modelosLsKey()) || 'null'); return Array.isArray(a) ? a.filter(x => typeof x === 'string' && x.trim()) : null; } catch(_) { return null; } }
+function _modelosWriteLs(){ try { localStorage.setItem(_modelosLsKey(), JSON.stringify(MODELOS)); } catch(_) {} }
 const SCORES = [{k:'ap',label:'A+ (10)'},{k:'a',label:'A (9)'},{k:'bp',label:'B+ (8)'},{k:'b',label:'B (7)'}];
 // Varios trades por día, máximo uno por sesión: la clave 'Y-M-D' es el trade principal
 // y los adicionales se guardan como 'Y-M-D_2' y 'Y-M-D_3' (misma tabla, misma restricción user_id+day_key).
@@ -2751,8 +2778,8 @@ function renderDayFormBody(k,m){
         <div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" class="chip${res==='nt'?' sel-nt':''}" aria-pressed="${res==='nt'?'true':'false'}" onclick="toggleRes('${k}','nt',this)">NO TRADE</div>
       </div>
     </div>
-    <div><div class="field-label">MODELO DE ENTRADA</div>
-      <div class="chip-group">${MODELOS.map(s=>`<div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" class="chip${e.modelo===s.k?' sel-modelo':''}" aria-pressed="${e.modelo===s.k?'true':'false'}" onclick="toggleModelo('${k}','${s.k}',this)">${s.label}</div>`).join('')}</div>
+    <div><div class="field-label"><span>MODELO DE ENTRADA</span><button class="edit-cond-btn" onclick="openModeloModal()">✏ Editar mis modelos</button></div>
+      <div class="chip-group">${(e.modelo && !MODELOS.includes(_modeloLabel(e.modelo)) ? [...MODELOS, _modeloLabel(e.modelo)] : MODELOS).map(mo=>{ const on=_modeloLabel(e.modelo)===mo; return `<div role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" class="chip${on?' sel-modelo':''}" aria-pressed="${on?'true':'false'}" data-mod="${escHtml(mo)}" onclick="toggleModelo('${k}',this.dataset.mod,this)">${escHtml(mo)}</div>`; }).join('')}</div>
     </div>
     <div><div class="field-label">P&L (USD)</div>
       <div class="pnl-wrap"><span>$</span><input class="field-input" type="number" aria-label="P&L en USD" step="0.01" inputmode="decimal" pattern="[0-9\-\.]*" placeholder="Ej: 350 o -200" value="${e.pnl||''}" id="pnl-${k}" oninput="onFieldChange('${k}')" onchange="onFieldChange('${k}')"/></div>
@@ -2919,7 +2946,7 @@ async function deleteTradeSlot(k,btn){
     }
   } finally { delete _tradeDelInFlight[k]; }
 }
-function toggleModelo(k,val,el){ if(!journal[k]) journal[k]={}; if(!Object.prototype.hasOwnProperty.call(_prevSnapshot,k)) _prevSnapshot[k]=Object.keys(journal[k]).length?JSON.parse(JSON.stringify(journal[k])):null; const a=journal[k].modelo===val; journal[k].modelo=a?null:val; el.closest('.chip-group').querySelectorAll('.chip').forEach(c=>{c.classList.remove('sel-modelo');c.setAttribute('aria-pressed','false');}); if(!a){ el.classList.add('sel-modelo'); el.setAttribute('aria-pressed','true'); } smartSave(k); }
+function toggleModelo(k,val,el){ if(!journal[k]) journal[k]={}; if(!Object.prototype.hasOwnProperty.call(_prevSnapshot,k)) _prevSnapshot[k]=Object.keys(journal[k]).length?JSON.parse(JSON.stringify(journal[k])):null; const a=_modeloLabel(journal[k].modelo)===val; journal[k].modelo=a?null:val; el.closest('.chip-group').querySelectorAll('.chip').forEach(c=>{c.classList.remove('sel-modelo');c.setAttribute('aria-pressed','false');}); if(!a){ el.classList.add('sel-modelo'); el.setAttribute('aria-pressed','true'); } smartSave(k); }
 function toggleScore(k,val,el){ if(!journal[k]) journal[k]={}; if(!Object.prototype.hasOwnProperty.call(_prevSnapshot,k)) _prevSnapshot[k]=Object.keys(journal[k]).length?JSON.parse(JSON.stringify(journal[k])):null; const a=journal[k].score===val; journal[k].score=a?null:val; el.closest('.chip-group').querySelectorAll('.chip').forEach(c=>{c.className='chip';c.setAttribute('aria-pressed','false');}); if(!a){ el.classList.add('sel-'+val); el.setAttribute('aria-pressed','true'); } smartSave(k); }
 function toggleCond(k,el,cond){
   if(!journal[k]) journal[k]={};
@@ -3162,6 +3189,21 @@ function saveConditions(){ const inputs=document.getElementById('condList').quer
 // ══════════════════════════════════════════
 // TABS & PANELES
 // ══════════════════════════════════════════
+function openModeloModal(){ const list=document.getElementById('modeloList'); list.innerHTML=MODELOS.map((c,i)=>`<div class="cond-item"><span>${i+1}.</span><input type="text" class="modelo-input" aria-label="Nombre del modelo de entrada" value="${escHtml(c)}" placeholder="Nombre del modelo..."/><button class="cond-del" aria-label="Eliminar modelo" onclick="this.closest('.cond-item').remove();_renumberModelos()">×</button></div>`).join(''); document.getElementById('modeloModal').classList.add('open'); }
+function closeModeloModal(){ const m=document.getElementById('modeloModal'); if(m) m.classList.remove('open'); }
+function addModeloRow(){ const list=document.getElementById('modeloList'); const div=document.createElement('div'); div.className='cond-item'; div.innerHTML=`<span>${list.children.length+1}.</span><input type="text" class="modelo-input" aria-label="Nombre del modelo de entrada" placeholder="Nuevo modelo..."/><button class="cond-del" aria-label="Eliminar modelo" onclick="this.closest('.cond-item').remove();_renumberModelos()">×</button>`; list.appendChild(div); setTimeout(()=>div.querySelector('input')?.focus(),50); }
+function _renumberModelos(){ document.getElementById('modeloList').querySelectorAll('.cond-item span:first-child').forEach((s,i)=>s.textContent=(i+1)+'.'); }
+function saveModelos(){
+  const seen=new Set(); MODELOS=[...document.getElementById('modeloList').querySelectorAll('.modelo-input')].map(el=>el.value.trim()).filter(v=>{ const l=v.toLowerCase(); if(!v||seen.has(l)) return false; seen.add(l); return true; });
+  _modelosWriteLs();
+  if(_isGuest()){ showToast('💾 Modelos guardados','ok'); }
+  else if(currentUser && _cachedToken){
+    _sbFetch(SUPABASE_URL+'/rest/v1/profiles?id=eq.'+currentUser.id, { method:'PATCH', headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+_cachedToken,'Content-Type':'application/json','Prefer':'return=minimal'}, body:JSON.stringify({modelos:JSON.stringify(MODELOS)}) })
+      .then(async r=>{ if(r&&r.ok){ _noModelosCol=false; showToast('☁️ Modelos guardados','ok'); return; } const t=r?await r.text().catch(()=>''):''; if(/modelos/i.test(t)){ _noModelosCol=true; showToast('⚠️ Falta la columna "modelos" en Supabase — los modelos se guardan solo en este dispositivo','err'); } else showToast('❌ Error guardando modelos','err'); })
+      .catch(()=>showToast('❌ Error guardando modelos','err'));
+  }
+  closeModeloModal(); if(_dayFormM&&_dayFormD){ renderDayFormBody(_dayFormKey(),_dayFormM); }
+}
 function switchTab(id){ const ids=['monthly','calendar','daily']; document.querySelectorAll('.tab').forEach((t,i)=>{ t.classList.toggle('active',ids[i]===id); t.setAttribute('aria-pressed',ids[i]===id?'true':'false'); }); document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+id)); if(id!=='monthly'){ const p=document.getElementById('mDetallesExtra'); if(p&&p.style.display!=='none'){ p.style.display='none'; const bd=document.getElementById('mDetallesBackdrop'); if(bd) bd.style.display='none'; const btn=document.getElementById('mDetallesBtn'); if(btn) btn.textContent='▼ Más detalles'; } } if(id==='daily') renderGallery(); }
 function openFriends(){ document.getElementById('friendsBackdrop').classList.add('open'); document.getElementById('friendsPanel').classList.add('open'); loadFriends(); }
 function updateFriendsCount(){ const list=document.getElementById('friendsList'); const n=list?list.querySelectorAll('.friend-card').length:0; const el=document.getElementById('profFriends'); if(el) el.textContent=n+' amigo'+(n===1?'':'s'); }
@@ -3907,6 +3949,9 @@ function execDelData(){
   });
   journal={};
   CONDITIONS=['Dol claro','Liquidity Sweep / SMT','Reacción a FVG','IFVG','CISD'];
+  try { localStorage.removeItem(_modelosLsKey()); } catch(_) {}
+  if(sb && currentUser && _cachedToken) _sbFetch(SUPABASE_URL+'/rest/v1/profiles?id=eq.'+currentUser.id, { method:'PATCH', headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+_cachedToken,'Content-Type':'application/json','Prefer':'return=minimal'}, body:JSON.stringify({modelos:null}) }).catch(()=>{});
+  MODELOS=MODELOS_DEF.slice();
   // Resetear variables de inversiones en memoria
   invPerdidas=[]; invPcats=JSON.parse(JSON.stringify(INV_DEF_PCATS)); invPNextId=1;
   invGanancias=[]; invGcats=JSON.parse(JSON.stringify(INV_DEF_GCATS)); invGNextId=1;
@@ -5971,6 +6016,7 @@ document.addEventListener('keydown', e => {
 
     // Modal condiciones
     if (_isOpen('condModal')) { closeCondModal(); return; }
+    if (_isOpen('modeloModal')) { closeModeloModal(); return; }
 
     // Modal detalle día del amigo
     if (_isOpen('fjDayOverlay')) { closeFjDay(); return; }
@@ -6396,8 +6442,9 @@ function _anRenderResults(){
   _anSetTop('Resultados · ' + _anLabel(pk), null);
   const all = trades.map(t => ({ t, a: _anAnswer(pk, t) })).filter(x => x.a);
   const pnlOf = x => { const v = parseFloat(x.t.e.pnl); return isNaN(v) ? 0 : v; };
+  const modList = [...MODELOS]; all.forEach(x => { const l = _modeloLabel(x.t.e.modelo); if(l && !modList.includes(l)) modList.push(l); }); // tus modelos + los que aparecen en trades antiguos
   const bySes = all.filter(x => !_anF.ses || x.t.e.sesion === _anF.ses);
-  const rows = bySes.filter(x => !_anF.mod || (_anF.mod === '__none' ? !x.t.e.modelo : x.t.e.modelo === _anF.mod));
+  const rows = bySes.filter(x => !_anF.mod || (_anF.mod === '__none' ? !x.t.e.modelo : _modeloLabel(x.t.e.modelo) === _anF.mod));
   const mal = rows.filter(x => x.a.c === 'mal'), buen = rows.filter(x => x.a.c === 'buen'), n = rows.length;
   const pct = v => n ? Math.round(v / n * 100) : 0;
   const sum = arr => arr.reduce((s, x) => s + pnlOf(x), 0);
@@ -6405,7 +6452,7 @@ function _anRenderResults(){
   const sinAnalizar = trades.length - all.length;
   const filt = `<div class="an-filters">
       <select class="${_anF.ses ? 'active' : ''}" aria-label="Filtrar por sesión" onchange="anSetF('ses',this.value)"><option value="">Global (todas)</option>${SESIONES.map(s => `<option value="${s.k}"${_anF.ses === s.k ? ' selected' : ''}>${s.label}</option>`).join('')}</select>
-      <select class="${_anF.mod ? 'active' : ''}" aria-label="Filtrar por modelo de entrada" onchange="anSetF('mod',this.value)"><option value="">Todos los modelos</option>${MODELOS.map(s => `<option value="${s.k}"${_anF.mod === s.k ? ' selected' : ''}>${s.label}</option>`).join('')}<option value="__none"${_anF.mod === '__none' ? ' selected' : ''}>Sin modelo</option></select>
+      <select class="${_anF.mod ? 'active' : ''}" aria-label="Filtrar por modelo de entrada" onchange="anSetF('mod',this.value)"><option value="">Todos los modelos</option>${modList.map(mo => `<option value="${escHtml(mo)}"${_anF.mod === mo ? ' selected' : ''}>${escHtml(mo)}</option>`).join('')}<option value="__none"${_anF.mod === '__none' ? ' selected' : ''}>Sin modelo</option></select>
     </div>`;
   if(!n) { document.getElementById('anBody').innerHTML = filt + '<div class="an-empty">No hay trades analizados con este filtro.</div>'; return; }
   // Por resultado
@@ -6421,8 +6468,8 @@ function _anRenderResults(){
     return `<div class="an-card" style="gap:4px;"><div class="an-q" style="color:${c === 'mal' ? '#ef5350' : '#4caf50'};">${AN_OPTS[r][c].label} <span>(${list.length} trade${list.length === 1 ? '' : 's'} · ${_anFmt(sum(list))})</span></div>${counts.map(x => `<div class="an-mot"><span>${escHtml(x.mo)}</span><b>${x.n}</b></div>`).join('')}</div>`;
   }).join('')).join('');
   // Por modelo (respeta el filtro de sesión)
-  const modRows = [...MODELOS.map(m => ({ k: m.k, label: m.label })), { k: null, label: 'Sin modelo' }].map(md => {
-    const list = bySes.filter(x => (x.t.e.modelo || null) === md.k); if(!list.length) return '';
+  const modRows = [...modList.map(mo => ({ k: mo, label: escHtml(mo) })), { k: '', label: 'Sin modelo' }].map(md => {
+    const list = bySes.filter(x => _modeloLabel(x.t.e.modelo) === md.k); if(!list.length) return '';
     const m = list.filter(x => x.a.c === 'mal').length, p = sum(list);
     return `<tr><td>${md.label}</td><td>${list.length}</td><td style="color:#4caf50;">${list.length - m}</td><td style="color:#e53935;">${m}</td><td>${Math.round(m / list.length * 100)}%</td><td style="color:${p > 0 ? '#4caf50' : p < 0 ? '#e53935' : '#aaa'};">${_anFmt(p)}</td></tr>`;
   }).join('');
