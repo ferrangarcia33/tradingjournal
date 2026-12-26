@@ -5079,6 +5079,11 @@ function invDrawChartSvg(buckets, coNames) {
   const every = Math.max(1, Math.ceil(n / Math.floor(iw / (narrow ? 30 : 40))));
   const y0 = y(0);
   const cx = i => padL + gw * i + gw / 2;
+  // Etiquetas del eje X: primero la del periodo actual, luego las regulares y la última; se descarta la que quede pegada a otra ya puesta
+  const _nowIdx = buckets.findIndex(b => b.k === _todayKey);
+  const _lblIdx = new Set();
+  const _tryLbl = i => { if (i < 0 || i >= n) return; for (const j of _lblIdx) if (Math.abs(i - j) < every) return; _lblIdx.add(i); };
+  _tryLbl(_nowIdx); for (let i = 0; i < n; i += every) _tryLbl(i); if (n <= 12) _tryLbl(n - 1);
   // Área bajo el neto acumulado
   const nL = Math.max(1, buckets.filter(b => !b.future).length); // la línea termina en el periodo actual
   const pts = buckets.slice(0, nL).map((b, i) => `${cx(i).toFixed(1)},${y(b.cum).toFixed(1)}`);
@@ -5089,7 +5094,7 @@ function invDrawChartSvg(buckets, coNames) {
     if (b.ganado > 0) svg += `<rect x="${(cx(i) + gap/2).toFixed(1)}" y="${(y0 - hG).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(1.5, hG).toFixed(1)}" rx="${r}" fill="url(#invGG)"/>`;
     const _now = b.k === _todayKey;
     if (_now) svg += `<rect x="${(padL + gw*i + 1).toFixed(1)}" y="${padT}" width="${Math.max(2, gw-2).toFixed(1)}" height="${ih}" rx="6" fill="rgba(34,197,94,.07)" stroke="rgba(34,197,94,.35)" stroke-dasharray="3 3"/>`;
-    if (_now || i % every === 0 || i === n-1 && n <= 12) svg += `<text x="${cx(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="10.5" font-weight="${_now?'700':'400'}" fill="${_now?'#4ade80':'#a1a1aa'}">${b.label}</text>`;
+    if (_lblIdx.has(i)) svg += `<text x="${cx(i).toFixed(1)}" y="${H - 8}" text-anchor="middle" font-size="10.5" font-weight="${_now?'700':'400'}" fill="${_now?'#4ade80':'#a1a1aa'}">${b.label}</text>`;
   });
   svg += `<polyline points="${pts.join(' ')}" fill="none" stroke="#e5e7eb" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>`;
   if (n <= 40) buckets.slice(0, nL).forEach((b, i) => { svg += `<circle cx="${cx(i).toFixed(1)}" cy="${y(b.cum).toFixed(1)}" r="${n > 24 ? 1.6 : 2.6}" fill="#1e1e24" stroke="#e5e7eb" stroke-width="1.4"/>`; });
@@ -5111,7 +5116,7 @@ function invDrawChartSvg(buckets, coNames) {
       <div style="margin-top:4px;padding-top:4px;border-top:1px solid rgba(255,255,255,.1);"><span>Neto</span><span style="color:${b.neto>=0?'#4ade80':'#f87171'};font-weight:600;">${invSigned(b.neto)}</span></div>
       ${row('Acumulado', invSigned(b.cum), '#a1a1aa')}
       ${coRows ? `<div class="inv-tip-sec">${coRows}</div>` : ''}
-      ${drill ? '<div class="inv-tip-hint">Pulsa para ver el mes</div>' : ''}`;
+`;
     tip.style.display = 'block';
     const scale = box.clientWidth / W, x = (parseFloat(el.getAttribute('x')) + gw/2) * scale;
     const tw = tip.offsetWidth; let left = x - tw/2; left = Math.max(0, Math.min(box.clientWidth - tw, left));
@@ -5120,11 +5125,14 @@ function invDrawChartSvg(buckets, coNames) {
   const hide = () => { tip.style.display = 'none'; band.style.display = 'none'; shown = -1; };
   _invTipHide = hide;
   box.querySelectorAll('.inv-hit').forEach(el => {
-    el.addEventListener('mouseenter', () => show(el));
+    // Ratón: el detalle aparece al pasar por encima. Táctil: un toque lo muestra dentro de la misma vista y otro toque en el mismo periodo lo cierra
+    // (antes el toque disparaba también mouseenter y el click veía el detalle ya abierto, saltando directamente a la vista Mes).
+    let lastPt = 'mouse';
+    el.addEventListener('pointerdown', e => { lastPt = e.pointerType || 'mouse'; });
+    el.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') show(el); });
     el.addEventListener('click', () => {
       const i = +el.dataset.i;
-      // En Año/Rango: el primer toque muestra el detalle (móvil) y el siguiente abre ese mes
-      if (drill && shown === i) { invChartSet('monthAbs', buckets[i].k); return; }
+      if (shown === i && lastPt !== 'mouse') { hide(); return; }
       show(el);
     });
   });
