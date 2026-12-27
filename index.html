@@ -226,7 +226,7 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
   .footer-pnl-val{font-size:15px;}
 }
 
-.avatar-crop-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:99999;align-items:center;justify-content:center;flex-direction:column;}
+.avatar-crop-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.9);z-index:99998;align-items:center;justify-content:center;flex-direction:column;}
 .avatar-crop-overlay.open{display:flex;}
 .avatar-crop-box{width:240px;height:240px;border-radius:50%;overflow:hidden;position:relative;border:3px solid #4caf50;margin-bottom:20px;}
 .avatar-crop-box img{position:absolute;transform-origin:center;cursor:move;}
@@ -259,7 +259,7 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
 .btn-reject{background:#3a1b1b;color:#e53935;}
 .btn-remove{background:#222;color:#555;}
 .add-row{display:flex;gap:8px;margin-bottom:4px;}
-.add-row input{flex:1;background:#1a1a1a;border:1px solid #2a2a2a;color:#fff;border-radius:8px;padding:8px 10px;font-size:16px;}
+.add-row input{flex:1;min-width:0;background:#1a1a1a;border:1px solid #2a2a2a;color:#fff;border-radius:8px;padding:8px 10px;font-size:16px;}
 .add-row input:focus{outline:none;border-color:#4caf50;}
 .add-row input::placeholder{color:#333;}
 .add-row button{background:#4caf50;color:#111;border:none;border-radius:8px;padding:8px 12px;font-size:12px;font-weight:500;cursor:pointer;}
@@ -811,9 +811,9 @@ body{background:#000;color:#fff;font-family:'DM Sans',-apple-system,BlinkMacSyst
     </div>
     <div class="prof-stats">
       <div class="prof-stat"><div class="prof-stat-val purple" id="profWr">—</div><div class="prof-stat-lbl" id="profWrLbl">WR% año</div><div class="wr-bar-wrap" style="margin-top:5px;"><div class="wr-bar" id="profWrBar" style="width:0%"></div></div></div>
-      <div class="prof-stat"><div class="prof-stat-val green" id="profTp">0</div><div class="prof-stat-lbl">días TP</div></div>
+      <div class="prof-stat"><div class="prof-stat-val green" id="profTp">0</div><div class="prof-stat-lbl">trades TP</div></div>
       <div class="prof-stat"><div class="prof-stat-val green" id="profPnl">+$0</div><div class="prof-stat-lbl" id="profPnlLbl">P&L año</div></div>
-      <div class="prof-stat"><div class="prof-stat-val red" id="profSl">0</div><div class="prof-stat-lbl">días SL</div></div>
+      <div class="prof-stat"><div class="prof-stat-val red" id="profSl">0</div><div class="prof-stat-lbl">trades SL</div></div>
     </div>
     <button id="analizarBtn" onclick="openAnalisis()" style="width:100%;margin:4px 0 6px;background:#14261a;border:1px solid #2a5a2a;color:#4caf50;border-radius:10px;padding:11px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;">📊 Analizar mis trades</button>
     <div class="section-lbl">AMIGOS</div>
@@ -1205,7 +1205,7 @@ async function doLogin() {
       email = prof.email;
     }
     const { data, error } = await sb.auth.signInWithPassword({ email, password: pass });
-    if (error) { err.textContent='Email/nickname o contraseña incorrectos'; err.style.display='block'; }
+    if (error) { err.textContent=(!error.status || error.status >= 500) ? 'Error de conexión' : 'Email/nickname o contraseña incorrectos'; /* sin red el SDK devuelve el error, no lo lanza */ err.style.display='block'; }
     else if (data?.user) { localStorage.removeItem('tj_guest_mode'); /* onAuthStateChange se encarga */ }
   } catch(e) { err.textContent='Error de conexión'; err.style.display='block'; }
   btn.textContent='Entrar'; btn.disabled=false;
@@ -1213,7 +1213,7 @@ async function doLogin() {
 
 async function doRegister() {
   const email = document.getElementById('regEmail').value.trim().toLowerCase();
-  const nick  = document.getElementById('regNick').value.trim().toLowerCase().replace(/\s+/g,'_');
+  const nick  = document.getElementById('regNick').value.trim().toLowerCase().replace(/^@/,'').replace(/\s+/g,'_');
   const pass  = document.getElementById('regPass').value;
   const err   = document.getElementById('regError');
   const btn   = document.getElementById('registerBtn');
@@ -1221,6 +1221,7 @@ async function doRegister() {
   if(err){ err.style.display='none'; err.style.background='#3a1b1b'; err.style.color='#e53935'; } // restaurar estilo de error tras un mensaje de éxito previo
   if(!email || !nick || !pass) { err.textContent='Rellena todos los campos'; err.style.display='block'; return; }
   if(!email.includes('@') || !email.includes('.')) { err.textContent='Email no válido'; err.style.display='block'; return; }
+  if(nick.includes('@')) { err.textContent='El nickname no puede contener @'; err.style.display='block'; return; } // doLogin trata como email todo lo que lleva @
   if(nick.length < 3) { err.textContent='Nickname mínimo 3 caracteres'; err.style.display='block'; return; }
   if(pass.length < 6) { err.textContent='Contraseña mínimo 6 caracteres'; err.style.display='block'; return; }
   if(!sb) { err.textContent='Sin conexión a internet'; err.style.display='block'; return; }
@@ -1234,7 +1235,7 @@ async function doRegister() {
     else if(data?.user) {
       // Insertar perfil
       await sb.from('profiles').insert({ id: data.user.id, nickname: nick, email: email, created_at: new Date().toISOString() });
-      if(data.session) { /* onAuthStateChange se encarga */ }
+      if(data.session) { if(currentUser) loadProfile(currentUser); /* onAuthStateChange arranca la app, pero leyó el perfil antes de este insert */ }
       else { err.style.background='#1b3a1c'; err.style.color='#4caf50'; err.textContent='¡Cuenta creada! Revisa tu email para confirmar.'; err.style.display='block'; }
     }
   } catch(e) { err.textContent='Error de conexión'; err.style.display='block'; }
@@ -1247,13 +1248,19 @@ async function doLogout() {
   await flushPendingSaves().catch(()=>{});
   if(typeof _anSaveChain!=='undefined') await _anSaveChain.catch(()=>{}); // guardados del análisis aún en vuelo
   if(typeof _rgSaveChain!=='undefined') await _rgSaveChain.catch(()=>{}); // guardado de reglas aún en vuelo
-  _manualLogout = true;
+  if(typeof _invSaveChain!=='undefined') await _invSaveChain; // guardados de Pérdidas/Ganancias en cola
+  _manualLogout = !!(sb && currentUser); // un invitado no pasa por signOut(): sin SIGNED_OUT la marca quedaría activa para la siguiente sesión
   _cachedToken = null;
   localStorage.removeItem('tj_guest_mode');
   // Limpiar polling de amigos
   if(_friendsPollingTimer) { clearInterval(_friendsPollingTimer); _friendsPollingTimer = null; }
-  if(sb && currentUser) await sb.auth.signOut().catch(()=>{ _manualLogout = false; });
+  if(sb && currentUser) {
+    // signOut() no lanza: devuelve { error } (p.ej. sin red) y deja la sesión guardada → al recargar volvería a entrar sola
+    const _so = await sb.auth.signOut().catch(e => ({ error: e }));
+    if(_so && _so.error) { _manualLogout = false; localStorage.removeItem('tj_supabase_session'); }
+  }
   currentUser = null; userProfile = null;
+  _journalReadyKey = null; _profileLoadedFor = null; _invLoadedFor = null;
   // Limpiar del DOM amigos/solicitudes del usuario saliente (loadFriends no se ejecuta sin sesión y quedarían visibles)
   const _frReq=document.getElementById('friendRequests'); if(_frReq) _frReq.innerHTML='<div class="panel-msg">Sin solicitudes pendientes</div>';
   const _frList=document.getElementById('friendsList'); if(_frList) _frList.innerHTML='<div class="panel-msg">Aún no tienes amigos añadidos</div>';
@@ -1266,6 +1273,7 @@ async function doLogout() {
   MODELOS = MODELOS_DEF.slice(); _noModelosCol = null; closeModeloModal();
   invPerdidas = []; invPcats = JSON.parse(JSON.stringify(INV_DEF_PCATS)); invPNextId = 1;
   invGanancias = []; invGcats = JSON.parse(JSON.stringify(INV_DEF_GCATS)); invGNextId = 1;
+  const _invLbl=document.getElementById('invLastUpdated'); if(_invLbl) _invLbl.textContent='—'; // la fecha de guardado era del usuario saliente
   _invSnapshot = null; _invDirty = false; // un guardado de Pérdidas/Ganancias aún en vuelo no debe revertir (restaurar) los datos del usuario saliente ni bloquear la carga del siguiente
   // Cerrar las capas fijas que viven fuera de .app: ocultar .app no las oculta y quedarían sobre la pantalla de login
   const _mDetP=document.getElementById('mDetallesExtra'); if(_mDetP) _mDetP.style.display='none';
@@ -1293,13 +1301,15 @@ async function loadProfile(user) {
   userProfile = { nickname: fallbackNick, email: user.email, created_at: fallbackDate };
   renderProfileUI();
   try {
-    const { data } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+    const { data, error: _pErr } = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle();
+    if(!currentUser || currentUser.id !== user.id) return; // sesión cerrada o usuario distinto durante la carga: descartar
+    if(!_pErr) _profileLoadedFor = user.id;
     if(data) {
       userProfile = { nickname: data.nickname||fallbackNick, email: data.email||user.email, created_at: data.created_at||fallbackDate, avatar_url: data.avatar_url||null };
       renderProfileUI();
       if(userProfile.avatar_url) { applyAvatar(userProfile.avatar_url); }
       if(data.conditions){ try{ CONDITIONS=JSON.parse(data.conditions); }catch(_){} }
-      if(Object.prototype.hasOwnProperty.call(data,'modelos')){ _noModelosCol=false; let _ml=null; try{ _ml=data.modelos?JSON.parse(data.modelos):null; }catch(_){} if(Array.isArray(_ml)) { MODELOS=_ml; _modelosWriteLs(); } else { const _l=_modelosReadLs(); if(_l) MODELOS=_l; } }
+      if(Object.prototype.hasOwnProperty.call(data,'modelos')){ _noModelosCol=false; let _ml=null; try{ _ml=data.modelos?JSON.parse(data.modelos):null; }catch(_){} if(Array.isArray(_ml)) { MODELOS=_ml; _modelosWriteLs(); _cloudSet(_modelosLsKey(), true); } else if(!data.modelos && _cloudGet(_modelosLsKey())) { /* eliminados desde otro dispositivo */ MODELOS=MODELOS_DEF.slice(); localStorage.removeItem(_modelosLsKey()); _cloudSet(_modelosLsKey(), false); } else { const _l=_modelosReadLs(); if(_l) MODELOS=_l; } }
       else { _noModelosCol=true; const _l=_modelosReadLs(); if(_l) MODELOS=_l; }
       if(typeof _anFromProfile==='function') _anFromProfile(data);
     }
@@ -1363,7 +1373,7 @@ async function loadJournalSupabase() {
   const _loadStartedAt = Date.now(); // guardados que terminen a partir de aquí pueden no estar reflejados en la respuesta
   // Si la carga falla tras cambiar de año, `journal` aún contiene el año anterior: quitar esas claves
   // para que las estadísticas anuales no muestren datos de otro año bajo la etiqueta del nuevo.
-  const _dropOtherYears = () => { Object.keys(journal).forEach(k => { if(parseInt(k.split('-')[0]) !== requestedYear) delete journal[k]; }); };
+  const _dropOtherYears = () => { if(_journalReadyKey !== requestedUserId + ':' + requestedYear) _journalReadyKey = null; Object.keys(journal).forEach(k => { if(parseInt(k.split('-')[0]) !== requestedYear) delete journal[k]; }); };
 
   let data;
   try {
@@ -1417,11 +1427,31 @@ async function loadJournalSupabase() {
   Object.keys(_saveTimers).concat(Object.keys(_saveInFlight), Object.keys(_saveDoneAt).filter(k => _saveDoneAt[k] >= _loadStartedAt)).forEach(k => {
     if(journal[k] && parseInt(k.split('-')[0]) === requestedYear) newJournal[k] = journal[k];
   });
+  // Formulario del día abierto: si su trade cambió en otro dispositivo, repintarlo. Si no, al editar un campo
+  // onFieldChange volvería a guardar los valores antiguos de P&L, hora y notas que siguen en pantalla.
+  const _fk = (_dayFormM && _dayFormD && document.getElementById('dayFormPanel').dataset.key === _dayFormKey()) ? _dayFormKey() : null;
+  const _fOld = _fk ? JSON.stringify(_exportNormEntry(journal[_fk] || {})) : '';
   journal = newJournal;
+  _journalReadyKey = requestedUserId + ':' + requestedYear;
   _syncYearLabels();
   renderAll();
+  if(_fk && JSON.stringify(_exportNormEntry(journal[_fk] || {})) !== _fOld) {
+    const _ae = document.activeElement, _dfb = document.getElementById('dayFormBody');
+    if(_ae && _dfb && _dfb.contains(_ae)) _ae.onchange = null; // mismo motivo que en el revert de smartSave
+    renderDayFormBody(_fk, _dayFormM);
+  }
 }
 
+// Datos de la nube ya leídos. Los guardados suben la fila completa: sin haberla leído antes, sobrescribirían en la nube lo que no se ve en pantalla.
+let _journalReadyKey = null; // 'usuario:año' del journal cargado en memoria
+let _profileLoadedFor = null; // usuario cuyo perfil (condiciones, modelos) se leyó sin error
+function _journalReady() { return !currentUser || _journalReadyKey === currentUser.id + ':' + YEAR; }
+function _profileReady() {
+  if(!currentUser || _profileLoadedFor === currentUser.id) return true;
+  showToast('⚠️ Tu configuración aún no se ha cargado — inténtalo de nuevo', 'err');
+  if(sb) loadProfile(currentUser);
+  return false;
+}
 let _saveTimers = {};
 let _prevSnapshot = {}; // snapshot por clave para revertir si Supabase falla
 
@@ -1613,6 +1643,7 @@ async function smartSave(k) {
   _saveTimers[k] = setTimeout(async () => {
     delete _saveTimers[k];
     const { error } = await _performSave(k);
+    if(error && _saveTimers[k]) return; // hay una edición más reciente pendiente de guardar: no revertirla, su guardado decide
     if(error) {
       if(Object.prototype.hasOwnProperty.call(_prevSnapshot,k)) {
         if(parseInt(k.split('-')[0]) !== YEAR) { /* journal ya contiene otro año: no reinsertar esta clave */ } else if(_prevSnapshot[k] !== null) { journal[k] = _prevSnapshot[k]; } else { delete journal[k]; }
@@ -1671,10 +1702,12 @@ function saveAvatarToSupabase(dataUrl) {
   } catch(e) {
     showToast('❌ Error al procesar la imagen', 'err'); return;
   }
+  const _uid = currentUser.id; // si la sesión cambia durante la subida, no escribir la foto en el perfil de otra cuenta
+  const _same = () => !!currentUser && currentUser.id === _uid;
   (async () => {
     try {
       // Intentar subir a Storage via REST con _sbFetch (usa _cachedToken y auto-refresco)
-      const path = currentUser.id + '/avatar.jpg';
+      const path = _uid + '/avatar.jpg';
       const storageUrl = SUPABASE_URL + '/storage/v1/object/avatars/' + path;
       const res = await _sbFetch(storageUrl, {
         method: 'POST',
@@ -1686,10 +1719,11 @@ function saveAvatarToSupabase(dataUrl) {
         },
         body: blob
       });
+      if (!_same()) return;
       if (res && res.ok) {
         // Storage OK — obtener URL pública y guardar en profiles
-        const publicUrl = SUPABASE_URL + '/storage/v1/object/public/avatars/' + path;
-        const dbRes = await _sbFetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + currentUser.id, {
+        const publicUrl = SUPABASE_URL + '/storage/v1/object/public/avatars/' + path + '?v=' + Date.now(); // la ruta es fija: sin versión el navegador reutiliza la foto anterior (igual que en handleImg)
+        const dbRes = await _sbFetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + _uid, {
           method: 'PATCH',
           headers: {
             'apikey': SUPABASE_KEY,
@@ -1699,6 +1733,7 @@ function saveAvatarToSupabase(dataUrl) {
           },
           body: JSON.stringify({ avatar_url: publicUrl })
         });
+        if (!_same()) return;
         if (dbRes && dbRes.ok) {
           userProfile.avatar_url = publicUrl;
           showToast('☁️ Foto de perfil guardada', 'ok');
@@ -1709,7 +1744,7 @@ function saveAvatarToSupabase(dataUrl) {
       }
       // Storage falló — fallback: guardar dataUrl en DB directamente (máx 500KB)
       if (dataUrl.length <= 512000) {
-        const dbRes2 = await _sbFetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + currentUser.id, {
+        const dbRes2 = await _sbFetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + _uid, {
           method: 'PATCH',
           headers: {
             'apikey': SUPABASE_KEY,
@@ -1719,6 +1754,7 @@ function saveAvatarToSupabase(dataUrl) {
           },
           body: JSON.stringify({ avatar_url: dataUrl })
         });
+        if (!_same()) return;
         if (dbRes2 && dbRes2.ok) {
           userProfile.avatar_url = dataUrl;
           showToast('☁️ Foto de perfil guardada', 'ok');
@@ -1771,6 +1807,7 @@ function startApp(user) {
     _guestLoadConds();
     { const _l=_modelosReadLs(); if(_l) MODELOS=_l; }
     renderAll();
+    if(invGanancias.some(g => invGCur(g) === 'USD')) invEnsureFx(); // ver invLoadFromSupabase
     _hideLoadingSplash();
   }
   loadAvatar();
@@ -1803,11 +1840,18 @@ function _dayTrades(src,base){ const out=[]; TRADE_SLOTS.forEach(sl=>{ if(src[ba
 function _sesLabel(v){ return (SESIONES.find(x=>x.k===v)||{label:''}).label; }
 function _gallerySort(a,b){ return (a.d-b.d)||(_slotIdx(a.k)-_slotIdx(b.k)); }
 
-const TODAY = new Date();
-const TODAY_YEAR = TODAY.getFullYear();
-const TODAY_MONTH = TODAY.getMonth();
-const TODAY_DAY = TODAY.getDate();
-const todayDow = TODAY.getDay() === 0 ? 6 : TODAY.getDay() - 1;
+let TODAY = new Date();
+let TODAY_YEAR = TODAY.getFullYear();
+let TODAY_MONTH = TODAY.getMonth();
+let TODAY_DAY = TODAY.getDate();
+let todayDow = TODAY.getDay() === 0 ? 6 : TODAY.getDay() - 1;
+// Con la app abierta al pasar la medianoche, mover la marca "HOY" al día real
+setInterval(() => {
+  const n = new Date(); if(n.toDateString() === TODAY.toDateString()) return;
+  TODAY = n; TODAY_YEAR = n.getFullYear(); TODAY_MONTH = n.getMonth(); TODAY_DAY = n.getDate(); todayDow = n.getDay() === 0 ? 6 : n.getDay() - 1;
+  _syncYearLabels(); renderAll();
+  if(document.getElementById('fjOverlay').classList.contains('open')) renderFriendJournalForYear();
+}, 60000);
 
 let YEAR = TODAY_YEAR;
 let journal = {};
@@ -1827,6 +1871,8 @@ let _manualLogout = false;
 let _justReset = false; // evita que SIGNED_IN tras updateUser lance la app
 let _cachedToken = null; // token de sesión cacheado para uso en beforeunload
 let _invDirty = false; // declarado aquí para que onAuthStateChange pueda resetearlo
+let _invLoadedFor = null; // usuario cuyas Pérdidas/Ganancias ya se leyeron de la nube (con o sin fila)
+function _invReady() { return !currentUser || _invLoadedFor === currentUser.id; }
 
 document.addEventListener('DOMContentLoaded', function() {
   const ok = initSupabase();
@@ -1862,12 +1908,14 @@ document.addEventListener('DOMContentLoaded', function() {
       }
       else { showLogin(); }
     } else if(event === 'SIGNED_IN' && session?.user) {
+      if(currentUser && currentUser.id !== session.user.id) { location.reload(); return; } // otra cuenta inició sesión en otra pestaña: arrancar limpio, sin condiciones, foto ni datos de la anterior en memoria
       _cachedToken = session.access_token || null;
       if(_justReset) { _justReset = false; return; }
+      if(document.getElementById('resetWrap').style.display === 'flex') return; // el SDK emite SIGNED_IN al volver a la pestaña: no arrancar la app durante el cambio de contraseña
       if(!currentUser || currentUser.id !== session.user.id) startApp(session.user);
     } else if(event === 'TOKEN_REFRESHED' && session?.user) {
-      // Solo actualizar el usuario, no reiniciar la app
-      currentUser = session.user;
+      // Solo actualizar el usuario, no reiniciar la app (con el login en pantalla no asignarlo: SIGNED_IN creería que la app ya arrancó y no la abriría)
+      if(currentUser) currentUser = session.user;
       _cachedToken = session.access_token || null;
     } else if(event === 'PASSWORD_RECOVERY') {
       _cachedToken = session?.access_token || null;
@@ -1885,9 +1933,17 @@ document.addEventListener('DOMContentLoaded', function() {
 
 // ══ FLUSH AL SALIR ══
 window.addEventListener('beforeunload', () => {
+  // Pérdidas/Ganancias: guardado que aún esperaba en la cola o estaba en curso
+  if (currentUser && _cachedToken && _invQueued && _invQueued.user_id === currentUser.id) {
+    fetch(SUPABASE_URL + '/rest/v1/inversiones?on_conflict=user_id', {
+      method: 'POST', keepalive: true, body: JSON.stringify([_invQueued]),
+      headers: { 'Content-Type': 'application/json', 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + _cachedToken, 'Prefer': 'resolution=merge-duplicates,return=minimal' }
+    }).catch(()=>{});
+  }
   // Supabase: enviar keys pendientes via fetch keepalive
   // Incluir también las claves con relanzamiento pendiente (_saveRerun): su última edición aún no se ha enviado
-  const pendingKeys = Object.keys(_saveTimers).concat(Object.keys(_saveRerun).filter(k => !(k in _saveTimers)));
+  // y las que están en curso (_saveInFlight): al salir se cancela la petición y también la espera del reintento automático
+  const pendingKeys = [...new Set([...Object.keys(_saveTimers), ...Object.keys(_saveRerun), ...Object.keys(_saveInFlight)])];
   if (!currentUser || !_cachedToken || !pendingKeys.length) return;
   pendingKeys.forEach(k => clearTimeout(_saveTimers[k]));
   _saveTimers = {};
@@ -2068,9 +2124,9 @@ function updateStreakUI(streaks, prefix) {
   const bDates=document.getElementById(prefix+'BestStreakDates');
   const wEl=document.getElementById(prefix+'WorstStreak');
   const wDates=document.getElementById(prefix+'WorstStreakDates');
-  if(bEl) bEl.textContent=streaks.best?streaks.best.count+' días':'—';
+  if(bEl) bEl.textContent=streaks.best?streaks.best.count+(streaks.best.count===1?' trade':' trades'):'—';
   if(bDates) bDates.textContent=streaks.best?streaks.best.label:'—';
-  if(wEl) wEl.textContent=streaks.worst?streaks.worst.count+' días':'—';
+  if(wEl) wEl.textContent=streaks.worst?streaks.worst.count+(streaks.worst.count===1?' trade':' trades'):'—';
   if(wDates) wDates.textContent=streaks.worst?streaks.worst.label:'—';
 }
 
@@ -2333,9 +2389,10 @@ function renderCalBody(src, bodyId, m, isFriend, overrideYear) {
           const pnl=e.pnl!==undefined&&e.pnl!==''?parseFloat(e.pnl):null;
           if(res==='tp')mTp++; else if(res==='sl')mSl++; else if(res==='be')mBe++; else if(res==='nt')mNt++;
           if(res) _resL.push(res);
+          if(res&&res!=='nt') wTrades++; // un TP/SL/BE sin importe también es un trade de la semana
           if(pnl!==null&&res!=='nt'){
             _dPnl=(_dPnl||0)+pnl;
-            if(res){ wPnl+=pnl;wTrades++;mPnl+=pnl;if(e.funded){mFunded=true;mFundedCount++;if(mBest===null||pnl>mBest)mBest=pnl;if(mWorst===null||pnl<mWorst)mWorst=pnl;} }
+            if(res){ wPnl+=pnl;mPnl+=pnl;if(e.funded){mFunded=true;mFundedCount++;if(mBest===null||pnl>mBest)mBest=pnl;if(mWorst===null||pnl<mWorst)mWorst=pnl;} }
           }
         });
         if(_dPnl!==null) _dPnl=Math.round(_dPnl*100)/100;
@@ -2725,6 +2782,11 @@ let _dayFormM=0, _dayFormD=0;
 let _dayFormSlot=''; // trade activo del día en el formulario: '' (principal), '_2' o '_3'
 function _dayFormKey(){ return dKey(_dayFormM,_dayFormD)+_dayFormSlot; }
 function openDayForm(m,d){
+  if(!_journalReady()){ // año sin cargar (en curso o fallido): editar un día vacío borraría en la nube sus demás campos
+    if(_dayFormM||_dayFormD) closeDayForm().catch(()=>{});
+    showToast('⚠️ Los datos de '+YEAR+' aún no se han cargado — inténtalo de nuevo','err');
+    loadJournalSupabase(); return;
+  }
   _dayFormM=m; _dayFormD=d; _dayFormSlot='';
   calMonth=m-1;
   const k=dKey(m,d);
@@ -2815,7 +2877,7 @@ function renderDayFormBody(k,m){
       <div class="img-upload" id="img-upload-${k}" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="document.getElementById('img-file-${k}').click()" style="${e.img?'display:none;':'flex:1;min-height:60px;'}"><span id="img-label-${k}">+ Añadir imagen del chart</span></div>
       <input type="file" accept="image/*" id="img-file-${k}" style="display:none" onchange="handleImg('${k}',this)"/>
       ${e.img?`<div id="img-loaded-${k}" style="font-size:11px;font-weight:600;color:#4caf50;margin-bottom:4px;">✓ Imagen cargada</div>`:`<div id="img-loaded-${k}" style="display:none;font-size:11px;font-weight:600;color:#4caf50;margin-bottom:4px;">✓ Imagen cargada</div>`}
-      <img id="img-preview-${k}" class="img-preview" src="${e.img||''}" alt="Vista previa del gráfico del trade" style="${e.img?'display:block;flex:1;':'display:none;'}object-fit:contain;border-radius:8px;cursor:pointer;" onclick="document.getElementById('img-file-${k}').click()"/>
+      <img id="img-preview-${k}" class="img-preview" src="${e.img||''}" alt="Vista previa del gráfico del trade" role="button" tabindex="0" aria-label="Cambiar imagen del trade" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" style="${e.img?'display:block;flex:1;':'display:none;'}object-fit:contain;border-radius:8px;cursor:pointer;" onclick="document.getElementById('img-file-${k}').click()"/>
       <button class="img-del" id="img-del-${k}" onclick="removeImg('${k}')" style="${e.img?'display:inline-block':'display:none'}">Eliminar imagen</button>
     </div>
     <div><div class="field-label">NOTAS</div>
@@ -2906,6 +2968,7 @@ function confirmSesAdd(){
   const slot=TRADE_SLOTS.find(sl=>sl && !journal[base+sl]);
   if(!slot) return;
   const nk=base+slot;
+  if(_tradeDelInFlight[nk]){ showToast('⚠️ Aún se está eliminando el trade anterior — inténtalo de nuevo en unos segundos','err'); return; } // misma clave: el DELETE pendiente borraría el trade nuevo
   if(!Object.prototype.hasOwnProperty.call(_prevSnapshot,nk)) _prevSnapshot[nk]=null; // si falla el guardado, el trade nuevo se descarta
   journal[nk]={ sesion: sesK };
   if(_dayFormM && _dayFormD && dKey(_dayFormM,_dayFormD)===base){ _dayFormSlot=slot; renderDayFormBody(nk,_dayFormM); }
@@ -3031,8 +3094,18 @@ function _resetImgUI(k){
   const inp=document.getElementById('img-file-'+k); if(inp) inp.value='';
   const lbl=document.getElementById('img-label-'+k); if(lbl){lbl.textContent='+ Añadir imagen del chart';lbl.style.color='';lbl.style.fontSize='';lbl.style.fontWeight='';}
 }
+// Muestra la imagen ya guardada en el formulario actual del día (pudo repintarse durante la subida)
+function _showImgUI(k,src){
+  const p=document.getElementById('img-preview-'+k); if(p){p.src=src;p.style.display='block';p.style.flex='1';}
+  const up=document.getElementById('img-upload-'+k); if(up) up.style.display='none';
+}
+// Orden de las imágenes elegidas para un mismo trade: todas usan el mismo archivo (k.jpg), así que las subidas y borrados van
+// en cola y solo se guarda la última elegida. Sin esto, la imagen que terminaba más tarde pisaba a la más reciente.
+let _imgSeq = {}, _imgLast = {}, _imgChain = {};
 function handleImg(k,input){
   const f=input.files[0]; if(!f) return;
+  const _seq = _imgSeq[k] = (_imgSeq[k]||0) + 1;
+  const _old = () => _imgLast[k] !== _seq; // se eligió otra imagen después, o se eliminó
   const lbl=document.getElementById('img-label-'+k);
   const up=document.getElementById('img-upload-'+k);
 
@@ -3041,6 +3114,7 @@ function handleImg(k,input){
   _compressImg(f, 1200, 0.82, async function(blob) {
     if(!blob){
       if(lbl){lbl.textContent='✗ Error al procesar la imagen';lbl.style.color='#e53935';lbl.style.fontSize='11px';}
+      showToast('❌ Error al procesar la imagen','err'); // si el trade ya tenía imagen, la etiqueta está oculta
       return;
     }
 
@@ -3051,6 +3125,9 @@ function handleImg(k,input){
       return;
     }
 
+    if((_imgLast[k]||0) > _seq) return; // una elegida después ya está en marcha
+    _imgLast[k] = _seq;
+
     // Show preview optimistically while uploading
     const previewUrl = URL.createObjectURL(blob);
     const p=document.getElementById('img-preview-'+k);
@@ -3058,22 +3135,34 @@ function handleImg(k,input){
     if(up) up.style.display='none';
     if(lbl){lbl.textContent='⏳ Subiendo...';lbl.style.color='#ffa000';lbl.style.fontSize='11px';lbl.style.display='block';}
 
+    const _uid = currentUser.id; // si la sesión cambia durante la subida, la imagen no debe guardarse en el journal de otra cuenta ni del invitado
     try {
-      const path = currentUser.id+'/'+k+'.jpg';
-      await sb.storage.from('charts').remove([path]).catch(()=>{});
-      const { error: upErr } = await sb.storage.from('charts').upload(path, blob, { contentType:'image/jpeg', upsert:true });
+      const path = _uid+'/'+k+'.jpg';
+      const _up = (_imgChain[k] || Promise.resolve()).then(async () => {
+        if(_old() || !currentUser || currentUser.id !== _uid) return null;
+        await sb.storage.from('charts').remove([path]).catch(()=>{});
+        return sb.storage.from('charts').upload(path, blob, { contentType:'image/jpeg', upsert:true });
+      });
+      _imgChain[k] = _up.catch(()=>{});
+      const _upRes = await _up;
+      if(!_upRes || _old()){ URL.revokeObjectURL(previewUrl); return; }
+      const { error: upErr } = _upRes;
       if(upErr) {
         // Fallback: guardar como base64 comprimiendo hasta que quepa en 480KB
         _compressImgToSize(f, 480000, function(smallBlob) {
+          if(_old()){ URL.revokeObjectURL(previewUrl); return; }
           if(!smallBlob) { _resetImgUI(k); URL.revokeObjectURL(previewUrl); showToast('Error al procesar la imagen','err'); return; }
           const reader = new FileReader();
           reader.onload = async function(ev) {
             const b64 = ev.target.result;
-            if(parseInt(k.split('-')[0]) !== YEAR){ URL.revokeObjectURL(previewUrl); _commitImgOtherYear(k, b64); return; }
+            if(_old()){ URL.revokeObjectURL(previewUrl); return; }
+            if(!currentUser || currentUser.id !== _uid){ URL.revokeObjectURL(previewUrl); return; } // sesión cerrada o usuario distinto durante la subida
+            if(parseInt(k.split('-')[0]) !== YEAR || !_journalReady()){ URL.revokeObjectURL(previewUrl); _commitImgOtherYear(k, b64); return; }
+            if(_slotIdx(k)>1 && !journal[k]){ URL.revokeObjectURL(previewUrl); return; } // trade adicional eliminado durante la subida: no recrearlo
             if(!journal[k]) journal[k]={};
             journal[k].img = b64;
             journal[k].img_url = null;
-            if(p) p.src = b64;
+            _showImgUI(k, b64);
             URL.revokeObjectURL(previewUrl);
             if(lbl){lbl.textContent='';lbl.style.display='none';}
             const loaded=document.getElementById('img-loaded-'+k); if(loaded){loaded.textContent='✓ Imagen guardada';loaded.style.display='block';}
@@ -3095,12 +3184,14 @@ function handleImg(k,input){
       const publicUrl = urlData?.publicUrl ? urlData.publicUrl + (urlData.publicUrl.includes('?') ? '&' : '?') + 'v=' + Date.now() : null;
       if(!publicUrl) throw new Error('No public URL');
 
+      if(!currentUser || currentUser.id !== _uid){ URL.revokeObjectURL(previewUrl); return; } // sesión cerrada o usuario distinto durante la subida
       // Success: commit to journal
-      if(parseInt(k.split('-')[0]) !== YEAR){ URL.revokeObjectURL(previewUrl); _commitImgOtherYear(k, publicUrl); return; }
+      if(parseInt(k.split('-')[0]) !== YEAR || !_journalReady()){ URL.revokeObjectURL(previewUrl); _commitImgOtherYear(k, publicUrl); return; }
+      if(_slotIdx(k)>1 && !journal[k]){ URL.revokeObjectURL(previewUrl); sb.storage.from('charts').remove([path]).catch(()=>{}); return; } // trade adicional eliminado durante la subida: no recrearlo
       if(!journal[k]) journal[k]={};
       journal[k].img = publicUrl;
       journal[k].img_url = publicUrl;
-      if(p) p.src = publicUrl;
+      _showImgUI(k, publicUrl);
       URL.revokeObjectURL(previewUrl);
       if(lbl){lbl.textContent='';lbl.style.display='none';}
       const loaded=document.getElementById('img-loaded-'+k); if(loaded){loaded.textContent='✓ Imagen cargada';loaded.style.display='block';}
@@ -3110,20 +3201,30 @@ function handleImg(k,input){
     } catch(err) {
       console.warn('[img upload]', err);
       URL.revokeObjectURL(previewUrl);
+      if(_old()) return;
       // Revert UI — nothing saved
       _resetImgUI(k);
       showToast('Error al subir la imagen. Comprueba tu conexión.','err');
     }
   });
 }
-// Si durante la subida se cambió de año, `journal` ya no contiene el día `k`: guardar SOLO la
+// Si durante la subida se cambió de año (o el año aún se está cargando), `journal` no contiene el día `k`: guardar SOLO la
 // columna de imagen (upsert parcial) para no sobrescribir con null el resto del registro en la BD.
 function _commitImgOtherYear(k, src){
   if(!currentUser || !_cachedToken){ showToast('⚠️ Debes iniciar sesión para guardar','err'); return; }
-  const parts=k.split('-');
+  const parts=k.split('-'), uid=currentUser.id;
   _jFetch('POST', '/rest/v1/journal_entries?on_conflict=user_id,day_key',
     [{ user_id: currentUser.id, day_key: k, year: parseInt(parts[0]), month: parseInt(parts[1])||0, img_url: src }]
-  ).then(r => { if(r && r.ok) showToast('☁️ Imagen guardada','ok'); else showToast('❌ Error al guardar la imagen','err'); });
+  ).then(r => { if(r && r.ok) { showToast('☁️ Imagen guardada','ok'); _putImgWhenLoaded(k, src, uid, 0); } else showToast('❌ Error al guardar la imagen','err'); });
+}
+// Si se ha vuelto al año de la imagen, reflejarla también en memoria cuando termine su carga: la respuesta puede ser anterior
+// a la imagen y la siguiente edición del día la borraría en la nube (los guardados suben la fila completa).
+function _putImgWhenLoaded(k, src, uid, tries){
+  if(!currentUser || currentUser.id !== uid || parseInt(k.split('-')[0]) !== YEAR) return;
+  if(!_journalReady()){ if(tries < 60) setTimeout(() => _putImgWhenLoaded(k, src, uid, tries + 1), 500); return; }
+  if(!journal[k]){ if(_slotIdx(k) > 1) return; journal[k] = {}; }
+  journal[k].img = src; journal[k].img_url = src;
+  renderGallery();
 }
 // Eliminar imagen: pide confirmación con un aviso dentro de la app (la imagen también se borra del almacenamiento)
 async function removeImg(k){
@@ -3141,7 +3242,8 @@ function _removeImgNow(k){
   const del=document.getElementById('img-del-'+k); if(del) del.style.display='none';
   const lbl=document.getElementById('img-label-'+k); if(lbl){lbl.textContent='+ Añadir imagen del chart';lbl.style.color='';lbl.style.fontSize='';lbl.style.fontWeight='';lbl.style.display='';}
   const inp=document.getElementById('img-file-'+k); if(inp) inp.value='';
-  if(sb && currentUser) sb.storage.from('charts').remove([currentUser.id+'/'+k+'.jpg']).catch(()=>{});
+  _imgLast[k] = _imgSeq[k] = (_imgSeq[k]||0) + 1; // una subida aún en curso no debe volver a poner la imagen
+  if(sb && currentUser){ const _p = currentUser.id+'/'+k+'.jpg'; _imgChain[k] = (_imgChain[k] || Promise.resolve()).then(() => sb.storage.from('charts').remove([_p])).catch(()=>{}); }
   renderGallery(); renderCalendar();
 }
 function showToast(msg,type='ok'){
@@ -3175,7 +3277,7 @@ async function saveDay(k){
   if(_saveTimers[k]){ clearTimeout(_saveTimers[k]); delete _saveTimers[k]; }
   const { error } = await _performSave(k);
   if(error) {
-    if(prev !== undefined && parseInt(k.split('-')[0]) === YEAR) { journal[k] = prev; } // si se cambió de año mientras se guardaba, no reinsertar la clave en el journal del nuevo año
+    if(prev !== undefined && !_saveTimers[k] && parseInt(k.split('-')[0]) === YEAR) { journal[k] = prev; } // si se cambió de año mientras se guardaba, no reinsertar la clave en el journal del nuevo año
     // Si no hay snapshot previo no revertir — no destruir datos que el usuario acaba de introducir
     const _sde = (error && error.msg) ? error.msg : 'Error al guardar';
     showToast('❌ ' + _sde, 'err');
@@ -3187,17 +3289,19 @@ async function saveDay(k){
   }
   delete _prevSnapshot[k];
   showToast('☁️ Guardado en la nube','ok');
-  // Close the panel after a successful explicit save
+  // Close the panel after a successful explicit save (solo si sigue en el día guardado)
+  if(_dayFormM && _dayFormD && _baseKey(k)===dKey(_dayFormM,_dayFormD)){
   document.getElementById('dayFormBackdrop').classList.remove('open');
   document.getElementById('dayFormPanel').classList.remove('open');
   _dayFormM=0; _dayFormD=0; _dayFormSlot='';
+  }
   renderMonthTable(); renderCalendar();
 }
 
 // ══════════════════════════════════════════
 // CONDICIONES
 // ══════════════════════════════════════════
-function openCondModal(){ const list=document.getElementById('condList'); list.innerHTML=CONDITIONS.map((c,i)=>`<div class="cond-item"><span>${i+1}.</span><input type="text" class="cond-input" aria-label="Nombre de la condición" value="${escHtml(c)}" placeholder="Nombre de la condición..."/><button class="cond-del" aria-label="Eliminar condición" onclick="this.closest('.cond-item').remove();_renumberConds()">×</button></div>`).join(''); document.getElementById('condModal').classList.add('open'); }
+function openCondModal(){ if(!_profileReady()) return; const list=document.getElementById('condList'); list.innerHTML=CONDITIONS.map((c,i)=>`<div class="cond-item"><span>${i+1}.</span><input type="text" class="cond-input" aria-label="Nombre de la condición" value="${escHtml(c)}" placeholder="Nombre de la condición..."/><button class="cond-del" aria-label="Eliminar condición" onclick="this.closest('.cond-item').remove();_renumberConds()">×</button></div>`).join(''); document.getElementById('condModal').classList.add('open'); }
 function closeCondModal(){ document.getElementById('condModal').classList.remove('open'); }
 function addCondRow(){ const list=document.getElementById('condList'); const uid='c'+Date.now(); const i=list.children.length+1; const div=document.createElement('div'); div.className='cond-item'; div.dataset.uid=uid; div.innerHTML=`<span>${i}.</span><input type="text" class="cond-input" aria-label="Nombre de la condición" placeholder="Nueva condición..."/><button class="cond-del" aria-label="Eliminar condición" onclick="this.closest('.cond-item').remove();_renumberConds()">×</button>`; list.appendChild(div); setTimeout(()=>div.querySelector('input')?.focus(),50); }
 function _renumberConds(){ document.getElementById('condList').querySelectorAll('.cond-item span:first-child').forEach((s,i)=>s.textContent=(i+1)+'.'); }
@@ -3206,17 +3310,17 @@ function saveConditions(){ const inputs=document.getElementById('condList').quer
 // ══════════════════════════════════════════
 // TABS & PANELES
 // ══════════════════════════════════════════
-function openModeloModal(){ const list=document.getElementById('modeloList'); list.innerHTML=MODELOS.map((c,i)=>`<div class="cond-item"><span>${i+1}.</span><input type="text" class="modelo-input" aria-label="Nombre del modelo de entrada" value="${escHtml(c)}" placeholder="Nombre del modelo..."/><button class="cond-del" aria-label="Eliminar modelo" onclick="this.closest('.cond-item').remove();_renumberModelos()">×</button></div>`).join(''); document.getElementById('modeloModal').classList.add('open'); }
+function openModeloModal(){ if(!_profileReady()) return; const list=document.getElementById('modeloList'); list.innerHTML=MODELOS.map((c,i)=>`<div class="cond-item"><span>${i+1}.</span><input type="text" class="modelo-input" aria-label="Nombre del modelo de entrada" value="${escHtml(c)}" placeholder="Nombre del modelo..."/><button class="cond-del" aria-label="Eliminar modelo" onclick="this.closest('.cond-item').remove();_renumberModelos()">×</button></div>`).join(''); document.getElementById('modeloModal').classList.add('open'); }
 function closeModeloModal(){ const m=document.getElementById('modeloModal'); if(m) m.classList.remove('open'); }
 function addModeloRow(){ const list=document.getElementById('modeloList'); const div=document.createElement('div'); div.className='cond-item'; div.innerHTML=`<span>${list.children.length+1}.</span><input type="text" class="modelo-input" aria-label="Nombre del modelo de entrada" placeholder="Nuevo modelo..."/><button class="cond-del" aria-label="Eliminar modelo" onclick="this.closest('.cond-item').remove();_renumberModelos()">×</button>`; list.appendChild(div); setTimeout(()=>div.querySelector('input')?.focus(),50); }
 function _renumberModelos(){ document.getElementById('modeloList').querySelectorAll('.cond-item span:first-child').forEach((s,i)=>s.textContent=(i+1)+'.'); }
 function saveModelos(){
   const seen=new Set(); MODELOS=[...document.getElementById('modeloList').querySelectorAll('.modelo-input')].map(el=>el.value.trim()).filter(v=>{ const l=v.toLowerCase(); if(!v||seen.has(l)) return false; seen.add(l); return true; });
-  _modelosWriteLs();
+  _modelosWriteLs(); const _mKey=_modelosLsKey();
   if(_isGuest()){ showToast('💾 Modelos guardados','ok'); }
   else if(currentUser && _cachedToken){
     _sbFetch(SUPABASE_URL+'/rest/v1/profiles?id=eq.'+currentUser.id, { method:'PATCH', headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+_cachedToken,'Content-Type':'application/json','Prefer':'return=minimal'}, body:JSON.stringify({modelos:JSON.stringify(MODELOS)}) })
-      .then(async r=>{ if(r&&r.ok){ _noModelosCol=false; showToast('☁️ Modelos guardados','ok'); return; } const t=r?await r.text().catch(()=>''):''; if(/modelos/i.test(t)){ _noModelosCol=true; showToast('⚠️ Falta la columna "modelos" en Supabase — los modelos se guardan solo en este dispositivo','err'); } else showToast('❌ Error guardando modelos','err'); })
+      .then(async r=>{ if(r&&r.ok){ _noModelosCol=false; _cloudSet(_mKey, true); showToast('☁️ Modelos guardados','ok'); return; } const t=r?await r.text().catch(()=>''):''; if(/modelos/i.test(t)){ _noModelosCol=true; showToast('⚠️ Falta la columna "modelos" en Supabase — los modelos se guardan solo en este dispositivo','err'); } else showToast('❌ Error guardando modelos','err'); })
       .catch(()=>showToast('❌ Error guardando modelos','err'));
   }
   closeModeloModal(); if(_dayFormM&&_dayFormD){ renderDayFormBody(_dayFormKey(),_dayFormM); }
@@ -3275,7 +3379,8 @@ async function _frGet(path) {
 // Buscar nick en profiles via fetch
 async function _getProfileByNick(nick) {
   const rows = await _frGet(`/rest/v1/profiles?nickname=eq.${encodeURIComponent(nick)}&select=id,nickname&limit=1`);
-  return rows && rows.length > 0 ? rows[0] : null;
+  if(!rows) return undefined; // error de red: distinto de "no existe"
+  return rows.length > 0 ? rows[0] : null;
 }
 async function _getNickById(id) {
   const rows = await _frGet(`/rest/v1/profiles?id=eq.${encodeURIComponent(id)}&select=id,nickname&limit=1`);
@@ -3287,6 +3392,7 @@ async function _getNicksByIds(ids) {
   if (!ids.length) return {};
   const filter = ids.map(id => encodeURIComponent(id)).join(',');
   const rows = await _frGet(`/rest/v1/profiles?id=in.(${filter})&select=id,nickname,avatar_url`);
+  if (!rows) return null; // error de red: distinto de "sin nickname"
   const map = {};
   if (rows) rows.forEach(r => { map[r.id] = { nickname: r.nickname, avatar_url: r.avatar_url || null }; });
   return map;
@@ -3299,10 +3405,12 @@ async function addFriend(){
   if(!nick){ msg.style.color='#e53935'; msg.textContent='Escribe un nickname'; return; }
   if(!currentUser || !_cachedToken){ msg.style.color='#e53935'; msg.textContent='Necesitas cuenta para añadir amigos'; return; }
 
+  clearTimeout(msg._to); // el borrado del aviso anterior no debe borrar el de esta búsqueda
   msg.style.color='#888'; msg.textContent='Buscando…';
 
   // Buscar usuario por nickname via fetch directo
   const prof = await _getProfileByNick(nick);
+  if(prof === undefined){ msg.style.color='#e53935'; msg.textContent='Error de conexión'; return; }
   if(!prof){ msg.style.color='#e53935'; msg.textContent='Nickname no encontrado'; return; }
   if(prof.id === currentUser.id){ msg.style.color='#e53935'; msg.textContent='No puedes añadirte a ti mismo'; return; }
 
@@ -3312,6 +3420,7 @@ async function addFriend(){
     _frGet(`/rest/v1/friend_requests?from_id=eq.${myId}&to_id=eq.${prof.id}&select=id,status&limit=1`),
     _frGet(`/rest/v1/friend_requests?from_id=eq.${prof.id}&to_id=eq.${myId}&select=id,status&limit=1`)
   ]);
+  if(!rows1 || !rows2){ msg.style.color='#e53935'; msg.textContent='Error de conexión'; return; } // sin saber si ya sois amigos, el envío podría volver a dejar la amistad como pendiente
   const existing = (rows1&&rows1[0]) || (rows2&&rows2[0]) || null;
   if(existing){
     const txt = existing.status==='accepted' ? 'Ya sois amigos' : 'Solicitud ya enviada';
@@ -3330,7 +3439,7 @@ async function addFriend(){
 
   msg.style.color='#4caf50'; msg.textContent=`Solicitud enviada a @${nick}`;
   input.value='';
-  setTimeout(()=>{ msg.textContent=''; }, 3000);
+  msg._to = setTimeout(()=>{ msg.textContent=''; }, 3000);
 }
 
 async function loadFriends(){
@@ -3347,6 +3456,7 @@ async function loadFriends(){
     _frGet(`/rest/v1/friend_requests?from_id=eq.${myId}&status=eq.accepted&select=id,to_id`),
     _frGet(`/rest/v1/friend_requests?to_id=eq.${myId}&status=eq.accepted&select=id,from_id`)
   ]);
+  if(!received || !accepted1 || !accepted2) return; // error de red: no presentar el fallo como "sin amigos" o "sin solicitudes"
   const friendEntries = [];
   (accepted1||[]).forEach(r => friendEntries.push({ reqId: r.id, otherId: r.to_id }));
   (accepted2||[]).forEach(r => friendEntries.push({ reqId: r.id, otherId: r.from_id }));
@@ -3357,6 +3467,7 @@ async function loadFriends(){
   const allIds = [...new Set([...reqIds, ...friendIds])];
   const nickMap = allIds.length ? await _getNicksByIds(allIds) : {};
   if(!currentUser || currentUser.id !== myId) return; // sesión cerrada o usuario distinto durante la carga: no pintar datos del usuario anterior
+  if(!nickMap) return; // error de red: conservar la lista actual en lugar de mostrar a todos como "@?"
   const reqNicks = reqs.map(r => (nickMap[r.from_id] && nickMap[r.from_id].nickname) || '?');
   const reqAvatars = reqs.map(r => (nickMap[r.from_id] && nickMap[r.from_id].avatar_url) || null);
   const friendNicks = friendEntries.map(f => (nickMap[f.otherId] && nickMap[f.otherId].nickname) || '?');
@@ -3431,11 +3542,14 @@ async function _pollFriendsNow(){
   const myId = currentUser.id;
   const rows = await _frGet(`/rest/v1/friend_requests?to_id=eq.${myId}&status=eq.pending&select=id`);
   if(!currentUser || currentUser.id !== myId) return; // sesión cerrada o usuario distinto durante la petición
-  const n = rows ? rows.length : 0;
+  if(!rows) return; // error de red: conservar el aviso actual
+  const n = rows.length;
   const dot = document.getElementById('notifDot');
   const badge = document.getElementById('reqBadge');
   if(n > 0){ dot.style.display='block'; badge.textContent=n; badge.style.display='inline-block'; }
   else { dot.style.display='none'; badge.style.display='none'; }
+  // Con el panel abierto, la lista debe coincidir con el contador
+  if(document.getElementById('friendsPanel').classList.contains('open') && n !== document.querySelectorAll('#friendRequests .btn-accept').length) loadFriends();
 }
 
 var _pendingRemoveId = null;
@@ -3555,7 +3669,8 @@ async function _loadFriendJournalYear(){
   if(tblSpinner) {
     tblSpinner.innerHTML = '<thead><tr><th style="width:48%;">MES</th><th style="width:24%;">CIERRE</th><th style="width:28%;text-align:right;">P&L TOTAL</th><th style="width:110px;text-align:right;color:transparent;">RETIROS</th></tr></thead><tbody><tr><td colspan="4" style="text-align:center;padding:30px;color:#555;font-size:12px;">⏳ Cargando datos…</td></tr></tbody>';
   }
-  const tbody = tblSpinner ? tblSpinner.querySelector('tbody') : null;
+  // Buscar el tbody al mostrar el error: la tabla pudo repintarse durante la carga (filtro de sesión, otro cambio de año)
+  const _showTblErr = html => { const tb = document.querySelector('#fjMonthTable tbody'); if(tb) tb.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:30px;color:#e53935;font-size:12px;">${html}</td></tr>`; };
 
   try {
     const rows = await _jFetchGet(`/rest/v1/journal_entries?user_id=eq.${_fjUserId}&year=eq.${fjYear}&select=*`);
@@ -3569,7 +3684,7 @@ async function _loadFriendJournalYear(){
       const msgHtml = is403
         ? '🔒 Sin permiso para ver este journal.<br><span style="font-size:10px;color:#555;">Es necesario ejecutar la política RLS "friends can read" en Supabase.</span>'
         : `⚠️ Error al cargar (${rows.status || 'sin conexión'})`;
-      if(tbody) tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;padding:30px;color:#e53935;font-size:12px;">${msgHtml}</td></tr>`;
+      _showTblErr(msgHtml);
       // Mostrar banner RLS si es un problema de permisos
       const rlsBanner = document.getElementById('fjRlsErrorBanner');
       if(rlsBanner) rlsBanner.style.display = is403 ? 'block' : 'none';
@@ -3609,7 +3724,7 @@ async function _loadFriendJournalYear(){
     return true;
   } catch(e){
     console.warn('[fj load]',e);
-    if(tbody) tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;padding:30px;color:#e53935;font-size:12px;">⚠️ Error inesperado al cargar el journal</td></tr>';
+    _showTblErr('⚠️ Error inesperado al cargar el journal');
     return false;
   }
 }
@@ -3873,7 +3988,7 @@ function fjGalleryMonthPrev(){
     const _reqY = fjYear;
     _loadFriendJournalYear().then(ok => {
       if(fjYear !== _reqY) return;
-      if(ok === false && !Object.keys(FRIEND_JOURNAL).length){ fjYear++; _fjGalleryMonth = 0; renderFriendJournalForYear(); } // rollback (resincronizar etiqueta/estadísticas del Resumen con el año restaurado)
+      if(ok === false && _fjLoadError){ fjYear++; _fjGalleryMonth = 0; if(Object.keys(FRIEND_JOURNAL).length) _fjLoadError = false; /* siguen en memoria los datos del año restaurado */ renderFriendJournalForYear(); showToast('⚠️ No se pudieron cargar los datos de ' + _reqY, 'err'); } // rollback (resincronizar etiqueta/estadísticas del Resumen con el año restaurado)
       _renderFjGallery();
     }).catch(() => { fjYear++; _fjGalleryMonth = 0; _renderFjGallery(); });
   } else { _fjGalleryMonth--; _renderFjGallery(); }
@@ -3884,7 +3999,7 @@ function fjGalleryMonthNext(){
     const _reqY = fjYear;
     _loadFriendJournalYear().then(ok => {
       if(fjYear !== _reqY) return;
-      if(ok === false && !Object.keys(FRIEND_JOURNAL).length){ fjYear--; _fjGalleryMonth = 11; renderFriendJournalForYear(); } // rollback (resincronizar etiqueta/estadísticas del Resumen con el año restaurado)
+      if(ok === false && _fjLoadError){ fjYear--; _fjGalleryMonth = 11; if(Object.keys(FRIEND_JOURNAL).length) _fjLoadError = false; /* siguen en memoria los datos del año restaurado */ renderFriendJournalForYear(); showToast('⚠️ No se pudieron cargar los datos de ' + _reqY, 'err'); } // rollback (resincronizar etiqueta/estadísticas del Resumen con el año restaurado)
       _renderFjGallery();
     }).catch(() => { fjYear--; _fjGalleryMonth = 11; _renderFjGallery(); });
   } else { _fjGalleryMonth++; _renderFjGallery(); }
@@ -3966,19 +4081,28 @@ function execDelData(){
   });
   journal={};
   CONDITIONS=['Dol claro','Liquidity Sweep / SMT','Reacción a FVG','IFVG','CISD'];
-  try { localStorage.removeItem(_modelosLsKey()); } catch(_) {}
+  try { localStorage.removeItem(_modelosLsKey()); } catch(_) {} _cloudSet(_modelosLsKey(), false);
   if(sb && currentUser && _cachedToken) _sbFetch(SUPABASE_URL+'/rest/v1/profiles?id=eq.'+currentUser.id, { method:'PATCH', headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+_cachedToken,'Content-Type':'application/json','Prefer':'return=minimal'}, body:JSON.stringify({modelos:null}) }).catch(()=>{});
   MODELOS=MODELOS_DEF.slice();
   // Resetear variables de inversiones en memoria
   invPerdidas=[]; invPcats=JSON.parse(JSON.stringify(INV_DEF_PCATS)); invPNextId=1;
   invGanancias=[]; invGcats=JSON.parse(JSON.stringify(INV_DEF_GCATS)); invGNextId=1;
+  // Invalidar los guardados de Pérdidas/Ganancias en cola o en curso: no deben volver a subir ni restaurar lo eliminado
+  _invPersistSeq++; _invSnapshot=null; _invDirty=false; _invQueued=null;
   // Eliminar inversiones en Supabase + Storage
   if (sb && currentUser) {
-    sb.from('inversiones').delete().eq('user_id', currentUser.id).then(()=>{}, ()=>{});
-    sb.from('journal_entries').delete().eq('user_id', currentUser.id).then(()=>{}, ()=>{});
+    // Si el borrado falla, los datos siguen en la nube: avisar y obligar a releerlos antes de volver a guardar
+    const _delFail = () => { _journalReadyKey = null; _invLoadedFor = null; setTimeout(() => showToast('❌ No se pudieron eliminar todos los datos de la nube — recarga y vuelve a intentarlo', 'err'), 600); };
+    const _delInvUid = currentUser.id;
+    _invSaveChain = _invSaveChain.then(() => sb.from('inversiones').delete().eq('user_id', _delInvUid).then(r=>{ if(r && r.error) _delFail(); }, _delFail)); // en la misma cola: después del guardado que ya esté en curso
+    // Después de los guardados del journal ya en curso: si uno llegara tras el borrado, volvería a crear su fila
+    Promise.all(Object.values(_saveInFlight)).catch(()=>{}).then(() => sb.from('journal_entries').delete().eq('user_id', _delInvUid)).then(r=>{ if(r && r.error) _delFail(); }, _delFail);
     // Resetear condiciones y avatar en el perfil
     if(_cachedToken) _sbFetch(SUPABASE_URL+'/rest/v1/profiles?id=eq.'+currentUser.id, { method:'PATCH', headers:{'apikey':SUPABASE_KEY,'Authorization':'Bearer '+_cachedToken,'Content-Type':'application/json','Prefer':'return=minimal'}, body:JSON.stringify({conditions:null, avatar_url:null}) }).catch(()=>{});
-    sb.storage.from('charts').list(currentUser.id+'/').then(({data})=>{ if(data&&data.length) sb.storage.from('charts').remove(data.map(f=>currentUser.id+'/'+f.name)).catch(()=>{}); }).catch(()=>{});
+    // list() devuelve 100 archivos como máximo: repetir hasta vaciar la carpeta
+    const _delUid = currentUser.id;
+    const _delCharts = () => sb.storage.from('charts').list(_delUid+'/').then(({data})=>{ if(data&&data.length) return sb.storage.from('charts').remove(data.map(f=>_delUid+'/'+f.name)).then(r=>{ if(data.length>=100 && r.data && r.data.length) return _delCharts(); }); });
+    _delCharts().catch(()=>{});
     sb.storage.from('avatars').remove([currentUser.id+'/avatar.jpg']).catch(()=>{});
   }
   if(typeof _anDeleteAll==='function') _anDeleteAll();
@@ -4047,16 +4171,49 @@ function _exportDownload(content, filename, mime){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url), 1000);
 }
+// Copia completa (JSON): reglas y análisis. Si no se pueden leer, se lanza un error: mejor sin archivo que con una copia incompleta
+async function _exportCollectExtras(){
+  if(!currentUser) return { analisis:_anReadLs(), reglas:_rgReadLs()||{ cats:[], items:[] } }; // invitado: solo en este dispositivo
+  if(_profileLoadedFor!==currentUser.id && sb) await loadProfile(currentUser); // condiciones y modelos
+  if(!currentUser || _profileLoadedFor!==currentUser.id) throw new Error('no se pudo leer tu configuración');
+  if(await _anRefresh()===false) throw new Error('no se pudieron leer tus análisis');
+  await _rgSaveChain.catch(()=>{});
+  let reglas=null; const local=_rgReadLs();
+  if(_pendGet(_rgLsKey())) reglas=local; // cambios que aún no llegaron a la nube
+  else {
+    const rows=await _jFetchGet(`/rest/v1/reglas?user_id=eq.${currentUser.id}&select=contenido&limit=1`);
+    if(Array.isArray(rows)) reglas=(rows.length && _rgParse(rows[0].contenido)) || (_cloudGet(_rgLsKey()) ? null : local);
+    else if(rows && (rows.status===404 || /reglas/i.test(rows.body||''))) reglas=local; // la tabla no existe: solo están en este dispositivo
+    else throw new Error('no se pudieron leer tus reglas');
+  }
+  return { analisis:ANALISIS, reglas:reglas||{ cats:[], items:[] } };
+}
+// Descarga las imágenes para incluirlas en la copia: los enlaces dejan de funcionar si se eliminan los datos
+async function _exportImages(urls){
+  const out={}, ks=Object.keys(urls); let fallos=0;
+  const uno=async k=>{
+    try{
+      const u=urls[k];
+      if(String(u).startsWith('data:')){ out[k]=u; return; }
+      const res=await fetch(u,{cache:'no-store'}); if(!res.ok) throw new Error(res.status);
+      const b=await res.blob();
+      out[k]=await new Promise((ok,ko)=>{ const f=new FileReader(); f.onload=()=>ok(f.result); f.onerror=ko; f.readAsDataURL(b); });
+    }catch(_){ fallos++; }
+  };
+  for(let i=0;i<ks.length;i+=6) await Promise.all(ks.slice(i,i+6).map(uno));
+  return { out, fallos };
+}
 let _exportBusy=false;
 async function exportData(format){
   if(_exportBusy) return;
   if(!currentUser && !_isGuest()){ showToast('⚠️ No hay datos que exportar','err'); return; }
-  _exportBusy=true;
+  _exportBusy=true; let _imgFallos=0;
   const btn=document.getElementById('exportBtn'); const prevTxt=btn?btn.textContent:'';
   if(btn) btn.textContent='⏳ Preparando exportación…';
   try{
     const all=await _exportCollectJournal();
     if(currentUser && _cachedToken) await invLoadFromSupabase().catch(()=>{});
+    if(format==='json' && !_invReady()) throw new Error('no se pudieron leer las Pérdidas/Ganancias');
     const keys=_exportSortedKeys(all).filter(k=>{ const e=all[k]; return e.resultado||e.pnl!==''||e.hora||e.notas||e.condiciones.length||e.score||e.sesion||e.modelo||e.img_url||e.eval||e.funded; });
     const pad=n=>String(n).padStart(2,'0');
     const stamp=(()=>{ const d=new Date(); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); })();
@@ -4071,22 +4228,32 @@ async function exportData(format){
         const e=all[k]; const [y,m,d]=k.split('-').map(x=>parseInt(x)); // 'Y-M-D_2' → día D
         const tipo=[e.eval?'Eval':'',e.funded?'Funded':''].filter(Boolean).join(' + ');
         const img=e.img_url && !String(e.img_url).startsWith('data:') ? e.img_url : (e.img_url?'(imagen local)':'');
-        lines.push([y+'-'+pad(m)+'-'+pad(d), DAYS_ES[new Date(y,m-1,d).getDay()], sesLbl(e.sesion), _modeloLabel(e.modelo)||'', tipo, resLbl[e.resultado]||'', e.pnl, e.hora, e.condiciones.join(', '), scoreLbl(e.score), e.notas, img].map(q).join(';'));
+        lines.push([y+'-'+pad(m)+'-'+pad(d), DAYS_ES[new Date(y,m-1,d).getDay()], sesLbl(e.sesion), _modeloLabel(e.modelo)||'', tipo, resLbl[e.resultado]||'', String(e.pnl).replace('.', ','), e.hora, e.condiciones.join(', '), scoreLbl(e.score), e.notas, img].map(q).join(';'));
       });
       // BOM para que Excel lea bien los acentos
       _exportDownload('\uFEFF'+lines.join('\r\n'), `trading-journal_${stamp}.csv`, 'text/csv;charset=utf-8');
     } else {
       const journalOut={}; keys.forEach(k=>{ journalOut[k]=all[k]; });
+      const extras=await _exportCollectExtras();
+      const urls={}; keys.forEach(k=>{ if(all[k].img_url) urls[k]=all[k].img_url; });
+      if(userProfile && userProfile.avatar_url) urls.__perfil=userProfile.avatar_url;
+      const imgs=await _exportImages(urls); _imgFallos=imgs.fallos;
+      const { __perfil:fotoPerfil=null, ...imagenes }=imgs.out;
       const data={
-        app:'Trading Journal', version:1, exportado:new Date().toISOString(),
+        app:'Trading Journal', version:2, exportado:new Date().toISOString(),
         usuario: userProfile ? { nickname:userProfile.nickname||null, email:userProfile.email||null } : null,
         journal: journalOut,
         condiciones: CONDITIONS,
+        modelos: MODELOS,
+        reglas: extras.reglas,
+        analisis: extras.analisis,
+        imagenes, foto_perfil: fotoPerfil,
         inversiones: { perdidas:invPerdidas, categorias_perdidas:invPcats, ganancias:invGanancias, categorias_ganancias:invGcats }
       };
       _exportDownload(JSON.stringify(data,null,2), `trading-journal_${stamp}.json`, 'application/json');
     }
-    showToast(`⬇ Exportados ${keys.length} día${keys.length===1?'':'s'}`,'ok');
+    if(_imgFallos) showToast(`⚠️ Copia descargada, pero faltan ${_imgFallos} imagen${_imgFallos===1?'':'es'} que no se pudieron leer`,'err');
+    else showToast(`⬇ Exportados ${keys.length} registro${keys.length===1?'':'s'}`,'ok');
   } catch(err){
     console.error('[export]', err);
     showToast('❌ Error al exportar: '+(err&&err.message||'desconocido'),'err');
@@ -4103,7 +4270,7 @@ let _avatarRawSrc='';
 function handleAvatarChange(input){ const f=input.files[0]; if(!f) return; input.value=''; const r=new FileReader(); r.onload=function(ev){ _avatarRawSrc=ev.target.result; document.getElementById('avatarCropImg').src=ev.target.result; document.getElementById('avatarZoom').value=100; document.getElementById('avatarX').value=0; document.getElementById('avatarY').value=0; updateAvatarCrop(); document.getElementById('avatarCropOverlay').classList.add('open'); }; r.readAsDataURL(f); }
 function updateAvatarCrop(){ const zoom=parseFloat(document.getElementById('avatarZoom').value); const x=parseFloat(document.getElementById('avatarX').value); const y=parseFloat(document.getElementById('avatarY').value); const img=document.getElementById('avatarCropImg'); if(img){ img.style.position='absolute'; img.style.width=zoom+'%'; img.style.height=zoom+'%'; img.style.left=(50-zoom/2+x)+'%'; img.style.top=(50-zoom/2+y)+'%'; img.style.objectFit='cover'; img.style.transform='none'; } }
 function closeAvatarCrop(){ document.getElementById('avatarCropOverlay').classList.remove('open'); }
-function saveAvatarCrop(){ const canvas=document.createElement('canvas'); canvas.width=300; canvas.height=300; const ctx=canvas.getContext('2d'); ctx.beginPath(); ctx.arc(150,150,150,0,Math.PI*2); ctx.clip(); const img=new Image(); img.onload=function(){ const zoom=parseFloat(document.getElementById('avatarZoom').value)/100; const ox=parseFloat(document.getElementById('avatarX').value); const oy=parseFloat(document.getElementById('avatarY').value); const scale=Math.max(300/img.naturalWidth,300/img.naturalHeight)*zoom; const w=img.naturalWidth*scale; const h=img.naturalHeight*scale; const box=300*zoom; const bx=(300-box)/2+ox*3; const by=(300-box)/2+oy*3; ctx.beginPath(); ctx.rect(bx,by,box,box); ctx.clip(); const dx=bx+(box-w)/2; const dy=by+(box-h)/2; ctx.drawImage(img,dx,dy,w,h); const dataUrl=canvas.toDataURL('image/jpeg',0.92); applyAvatar(dataUrl); closeAvatarCrop(); saveAvatarToSupabase(dataUrl); }; img.src=_avatarRawSrc; }
+function saveAvatarCrop(){ const canvas=document.createElement('canvas'); canvas.width=300; canvas.height=300; const ctx=canvas.getContext('2d'); ctx.beginPath(); ctx.arc(150,150,150,0,Math.PI*2); ctx.clip(); const img=new Image(); img.onload=function(){ const zoom=parseFloat(document.getElementById('avatarZoom').value)/100; const ox=parseFloat(document.getElementById('avatarX').value); const oy=parseFloat(document.getElementById('avatarY').value); const scale=Math.max(300/img.naturalWidth,300/img.naturalHeight)*zoom; const w=img.naturalWidth*scale; const h=img.naturalHeight*scale; const box=300*zoom; const bx=(300-box)/2+ox*3; const by=(300-box)/2+oy*3; ctx.beginPath(); ctx.rect(bx,by,box,box); ctx.clip(); const dx=bx+(box-w)/2; const dy=by+(box-h)/2; ctx.drawImage(img,dx,dy,w,h); const dataUrl=canvas.toDataURL('image/jpeg',0.92); applyAvatar(dataUrl); closeAvatarCrop(); saveAvatarToSupabase(dataUrl); }; img.onerror=()=>showToast('❌ Error al procesar la imagen','err'); img.src=_avatarRawSrc; }
 function applyAvatar(src){ const img=document.getElementById('profAvatarImg'); const letter=document.getElementById('profAvatarLetter'); const btn=document.getElementById('removeAvatarBtn'); if(img){img.src=src;img.style.display='block';} if(letter) letter.style.display='none'; if(btn) btn.style.display='inline-block'; }
 function loadAvatar(){ /* avatar se carga desde Supabase en loadProfile */ }
 function removeAvatar(){
@@ -4111,17 +4278,19 @@ function removeAvatar(){
   if(img){img.src='';img.style.display='none';} if(letter) letter.style.display=''; if(btn) btn.style.display='none';
   if(!currentUser || !_cachedToken) return;
   // Borrar avatar_url en profiles y eliminar archivo de Storage
+  const _uid = currentUser.id; // si la sesión cambia durante la petición, no borrar la foto de otra cuenta
   (async () => {
     try {
-      const dbRes = await _sbFetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + currentUser.id, {
+      const dbRes = await _sbFetch(SUPABASE_URL + '/rest/v1/profiles?id=eq.' + _uid, {
         method: 'PATCH',
         headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + _cachedToken, 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
         body: JSON.stringify({ avatar_url: null })
       });
+      if(!currentUser || currentUser.id !== _uid) return;
       if(dbRes && dbRes.ok) {
         if(userProfile) userProfile.avatar_url = null;
         // Intentar borrar el archivo de Storage también (no crítico si falla)
-        _sbFetch(SUPABASE_URL + '/storage/v1/object/avatars/' + currentUser.id + '/avatar.jpg', {
+        _sbFetch(SUPABASE_URL + '/storage/v1/object/avatars/' + _uid + '/avatar.jpg', {
           method: 'DELETE',
           headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + _cachedToken }
         }).catch(()=>{});
@@ -4367,14 +4536,14 @@ function removeAvatar(){
 .inv-chart-empty { text-align:center; color:var(--inv-text3); font-size:12px; padding:40px 0; }
 .inv-pagos-count { text-transform:none; letter-spacing:0; color:var(--inv-text2); }
 .inv-pagos-list { max-height:260px; overflow-y:auto; border:1px solid var(--inv-border2); border-radius:var(--inv-radius-xs); }
-.inv-pago-row { display:flex; align-items:center; gap:8px; padding:7px 10px; border-bottom:1px solid var(--inv-border); font-size:13px; }
+.inv-pago-row { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:7px 10px; border-bottom:1px solid var(--inv-border); font-size:13px; }
 .inv-pago-row:last-child { border-bottom:none; }
 .inv-pago-date { flex:1; color:var(--inv-text2); min-width:0; }
 .inv-pago-amt { color:var(--inv-red); font-weight:600; white-space:nowrap; }
 .inv-pago-row input { background:var(--inv-surface2); border:1px solid var(--inv-border2); border-radius:6px; color:var(--inv-text); font:inherit; font-size:16px; padding:4px 6px; min-width:0; color-scheme:dark; }
-.inv-pago-row input[type=date] { flex:1; }
+.inv-pago-row input[type=date] { flex:1 1 140px; }
 .inv-pago-row input[type=number] { width:90px; }
-.inv-pago-row select.inv-pago-cur { flex-shrink:0; background:var(--inv-surface2); border:1px solid var(--inv-border2); border-radius:6px; color:var(--inv-text); font:inherit; font-size:16px; padding:4px 6px; color-scheme:dark; }
+.inv-pago-row select.inv-pago-cur { flex-shrink:0; width:auto; /* si no, hereda width:100% de .inv-field select y aplasta la fecha y el importe */ background:var(--inv-surface2); border:1px solid var(--inv-border2); border-radius:6px; color:var(--inv-text); font:inherit; font-size:16px; padding:4px 6px; color-scheme:dark; }
 .inv-pago-ok { color:var(--inv-green)!important; }
 .inv-pagos-note { font-size:11px; color:var(--inv-text3); margin-top:6px; }
 @media(max-width:700px){ .inv-chart{padding:14px 12px 10px;} .inv-kpi-v{font-size:14px;} .inv-kpi{padding:8px 9px;} }
@@ -4425,7 +4594,7 @@ function removeAvatar(){
 .inv-pago-add { background:rgba(255,255,255,.02); }
 .inv-pago-add-btn { flex-shrink:0; background:var(--inv-red-dim); border:1px solid rgba(239,68,68,.35); color:var(--inv-red); border-radius:6px; padding:6px 10px; font:inherit; font-size:12px; font-weight:600; cursor:pointer; white-space:nowrap; }
 .inv-pago-add-btn:hover { background:var(--inv-red-soft); }
-@media(max-width:700px){ .inv-pago-add { flex-wrap:wrap; } .inv-pago-add-btn { width:100%; } }
+.inv-pago-add-btn { width:100%; } /* el modal mide 440px como máximo: el botón tampoco cabe en la fila en escritorio */
 .inv-filter-bar { display:flex; flex-wrap:wrap; gap:6px; margin:-1.2rem 0 1.2rem; }
 .inv-filter-bar:empty { display:none; }
 .inv-filter-chip { background:var(--inv-surface); border:1px solid var(--inv-border2); border-radius:99px; padding:6px 14px; font-size:12px; font-weight:500; font-family:inherit; color:var(--inv-text2); cursor:pointer; transition:all .15s; }
@@ -4712,6 +4881,8 @@ let invGcats       = JSON.parse(JSON.stringify(INV_DEF_GCATS));
 let invGNextId     = 1;
 // _invDirty declarado en el primer bloque de script (ver arriba)
 let _invPersistSeq = 0;
+let _invSaveChain = Promise.resolve(); // guardados en cola: llegan a la nube en el mismo orden en que se hicieron
+let _invQueued = null; // último guardado aún sin terminar (en cola o en curso)
 let invPEditingId  = null;
 let invPDeletingId = null;
 let invGEditingId  = null;
@@ -4723,6 +4894,7 @@ let invPcatActiveTab = 'perdidas';
 
 let _invSnapshot = null;
 function _invTakeSnapshot() {
+  if (_invDirty && _invSnapshot) return; // guardado anterior sin confirmar: conservar el último estado que sí está en la nube
   _invSnapshot = {
     perdidas: JSON.parse(JSON.stringify(invPerdidas)), pcats: JSON.parse(JSON.stringify(invPcats)), pnid: invPNextId,
     ganancias: JSON.parse(JSON.stringify(invGanancias)), gcats: JSON.parse(JSON.stringify(invGcats)), gnid: invGNextId
@@ -4751,30 +4923,47 @@ function invPersist() {
     const el = document.getElementById('invLastUpdated'); if(el) el.textContent = 'Guardado · ' + now;
     showToast('💾 Guardado localmente','ok');
     setTimeout(invRenderPerdidas, 0);
-    setTimeout(() => { renderMonthTable(); renderCalendar(); }, 0);
+    setTimeout(() => { renderMonthTable(); renderCalendar(); invEnsureFx(); }, 0);
     return;
   }
   if (!currentUser || !_cachedToken) {
     showToast('⚠️ Debes iniciar sesión para guardar', 'err');
     _invRevert(); setTimeout(invRenderPerdidas, 0); return;
   }
+  if (!_invReady()) { // se sube el estado completo: sin haber leído la nube se borraría todo lo que hay en ella
+    showToast('⚠️ Tus datos aún no se habían cargado — cambio no guardado, inténtalo de nuevo', 'err');
+    _invRevert(); setTimeout(invRenderPerdidas, 0);
+    invLoadFromSupabase().then(() => { invRenderPerdidas(); renderMonthTable(); renderCalendar(); });
+    return;
+  }
   _invDirty = true; // marcar sucio ANTES del call async para que invLoadFromSupabase no sobreescriba
   const mySeq = ++_invPersistSeq; // invalida cualquier carga iniciada antes de este guardado
   // Si llega un guardado más reciente, este queda superado: aquel sube el estado completo actual y gestiona su propio resultado.
   // Sin esto, el fallo de un guardado antiguo revertía en memoria el cambio más nuevo aunque este sí llegara a la nube.
   const _superseded = () => mySeq !== _invPersistSeq;
+  const _snap = _invSnapshot;
   const payload = {
     user_id: currentUser.id,
     perdidas: JSON.stringify(invPerdidas), pcats: JSON.stringify(invPcats), pnid: invPNextId,
     ganancias: JSON.stringify(invGanancias), gcats: JSON.stringify(invGcats), gnid: invGNextId,
     updated_at: new Date().toISOString()
   };
-  _sbFetch(SUPABASE_URL + '/rest/v1/inversiones?on_conflict=user_id', {
+  _invQueued = payload;
+  const _req = _invSaveChain.then(() => {
+    if(_superseded() || !currentUser || currentUser.id !== payload.user_id) return null; // el más reciente ya lleva el estado completo
+    return _sbFetch(SUPABASE_URL + '/rest/v1/inversiones?on_conflict=user_id', {
     method: 'POST',
     headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + _cachedToken, 'Content-Type': 'application/json', 'Prefer': 'resolution=merge-duplicates,return=minimal' },
     body: JSON.stringify([payload])
-  }).then(r => {
-    if(_superseded()) return;
+    });
+  });
+  _invSaveChain = _req.catch(()=>{}).then(() => { if(_invQueued === payload) _invQueued = null; }); // hasta que termine sigue pendiente: si se cierra la página, beforeunload lo reenvía
+  _req.then(r => {
+    if(_superseded()) {
+      // Este guardado sí llegó: pasa a ser el estado al que volver si falla el más reciente
+      if(r && r.ok && _snap && _invSnapshot === _snap) Object.assign(_snap, { perdidas: JSON.parse(payload.perdidas), pcats: JSON.parse(payload.pcats), pnid: payload.pnid, ganancias: JSON.parse(payload.ganancias), gcats: JSON.parse(payload.gcats), gnid: payload.gnid });
+      return;
+    }
     if(!r) { _invRevert(); showToast('❌ Error al guardar','err'); setTimeout(invRenderPerdidas,0); return; }
     if(r.ok) {
       _invDirty = false; _invSnapshot = null;
@@ -4791,7 +4980,7 @@ function invPersist() {
     _invRevert(); showToast('❌ Sin conexión — cambio revertido','err'); setTimeout(invRenderPerdidas, 0);
   });
   setTimeout(invRenderPerdidas, 0);
-  setTimeout(() => { renderMonthTable(); renderCalendar(); }, 0);
+  setTimeout(() => { renderMonthTable(); renderCalendar(); invEnsureFx(); }, 0); // el movimiento nuevo puede ser anterior a los cambios descargados
 }
 
 async function invLoadFromSupabase() {
@@ -4801,20 +4990,41 @@ async function invLoadFromSupabase() {
     const seqAtStart = _invPersistSeq, dirtyAtStart = _invDirty; // si hubo un guardado durante la carga, la respuesta puede ser anterior a él
     const rows = await _jFetchGet(`/rest/v1/inversiones?user_id=eq.${requestedUserId}&select=*&limit=1`);
     if (!currentUser || currentUser.id !== requestedUserId) return false; // sesión cerrada o usuario distinto: descartar
+    if (Array.isArray(rows)) _invLoadedFor = requestedUserId;
     const data = rows && rows.length > 0 ? rows[0] : null;
-    if (!data) return false;
     if (_invDirty || dirtyAtStart || _invPersistSeq !== seqAtStart) return false;
+    if (!data) {
+      if (Array.isArray(rows)) { // la nube no tiene fila (p.ej. datos eliminados desde otro dispositivo): no conservar los antiguos, el siguiente guardado los volvería a subir
+        invPerdidas = []; invPcats = JSON.parse(JSON.stringify(INV_DEF_PCATS)); invPNextId = 1;
+        invGanancias = []; invGcats = JSON.parse(JSON.stringify(INV_DEF_GCATS)); invGNextId = 1;
+      }
+      return false;
+    }
     const parse = (val, def) => { try { return val ? JSON.parse(val) : def; } catch(e) { return def; } };
+    // Estado previo, para actualizar los modales abiertos si la nube trae cambios de otro dispositivo (ver después de la asignación)
+    const _edId = invPEditingId, _edBefore = _edId !== null ? JSON.stringify(invPerdidas.find(p => p.id === _edId) || null) : null;
+    const _oldP = new Set(invPcats.map(c => c.id)), _oldG = new Set(invGcats.map(c => c.id));
     invPerdidas  = parse(data.perdidas,  []);
     invPcats     = parse(data.pcats,     JSON.parse(JSON.stringify(INV_DEF_PCATS)));
     invPNextId   = data.pnid  || 1;
     invGanancias = parse(data.ganancias, []);
     invGcats     = parse(data.gcats,     JSON.parse(JSON.stringify(INV_DEF_GCATS)));
     invGNextId   = data.gnid  || 1;
+    // "Editar pérdida" abierto: sin esto, "Guardar" volvería a subir el importe antiguo (mismo motivo que en _invRevert)
+    if (_edId !== null && invPEditingId === _edId && document.getElementById('invPerdidasModal').classList.contains('open')) {
+      const _it = invPerdidas.find(p => p.id === _edId);
+      if (_it && JSON.stringify(_it) !== _edBefore) { document.getElementById('invPAmount').value = _it.amount; invRenderPagosList(); }
+    }
+    // "Categorías" abierto: añadir al borrador las creadas en otro dispositivo; si no, "Guardar" las borraría y movería sus movimientos
+    if (document.getElementById('invPcatModal').classList.contains('open')) {
+      const _newP = invPcats.filter(c => !_oldP.has(c.id)), _newG = invGcats.filter(c => !_oldG.has(c.id));
+      if (_newP.length || _newG.length) { _newP.forEach(c => invPcatDraft.push({...c})); _newG.forEach(c => invGcatDraft.push({...c})); invRenderPCatList(); }
+    }
     if (data.updated_at) {
       const d = new Date(data.updated_at).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'});
       const el = document.getElementById('invLastUpdated'); if(el) el.textContent = 'Sincronizado · ' + d;
     }
+    if (invGanancias.some(g => invGCur(g) === 'USD')) invEnsureFx(); // la columna de retiros del Resumen Anual también convierte $ a €
     return true;
   } catch(e) { console.warn('[inv load]', e); return false; }
 }
@@ -4854,17 +5064,18 @@ function invSetCur(c) {
   try { localStorage.setItem('inv_cur', invCur); } catch(e) {}
   invRenderPerdidas();
 }
-// Descarga (una vez por sesión) los cambios diarios USD→EUR del BCE que falten y los guarda en este dispositivo
+// Descarga los cambios diarios USD→EUR del BCE que falten y los guarda en este dispositivo (invFxTried: fecha desde la que ya se descargaron en esta sesión)
 async function invEnsureFx() {
-  if (invFxLoading || invFxTried) return;
+  if (invFxLoading) return;
   const dates = [];
   invPerdidas.forEach(p => (Array.isArray(p.pagos) ? p.pagos : []).forEach(x => x.date && dates.push(x.date)));
   invGanancias.forEach(g => g.date && dates.push(g.date));
   const today = invTodayStr();
   const from = dates.length ? dates.sort()[0] : today;
+  if (invFxTried && invFxTried <= from) return; // solo se repite si hay un movimiento anterior a lo ya descargado
   const yest = (() => { const d = new Date(); d.setDate(d.getDate()-4); return invYm(d)+'-'+String(d.getDate()).padStart(2,'0'); })();
   if (invFxDates.length && invFxDates[0] <= from && invFxDates[invFxDates.length-1] >= yest) return; // ya cubierto
-  invFxLoading = true; invFxTried = true;
+  invFxLoading = true;
   const start = (() => { const d = new Date(from); d.setDate(d.getDate()-7); return d.toISOString().slice(0,10); })(); // margen para fines de semana
   const urls = [`https://api.frankfurter.dev/v1/${start}..${today}?base=USD&symbols=EUR`, `https://api.frankfurter.app/${start}..${today}?from=USD&to=EUR`];
   for (const u of urls) {
@@ -4872,13 +5083,14 @@ async function invEnsureFx() {
       const r = await fetch(u); if (!r.ok) continue;
       const j = await r.json(); if (!j || !j.rates) continue;
       Object.entries(j.rates).forEach(([d, o]) => { if (o && typeof o.EUR === 'number') invFx[d] = o.EUR; });
-      invFxDates = Object.keys(invFx).sort();
+      invFxDates = Object.keys(invFx).sort(); invFxTried = from;
       try { localStorage.setItem(INV_FX_KEY, JSON.stringify(invFx)); } catch(e) {}
       break;
     } catch(e) {}
   }
   invFxLoading = false;
   if (document.getElementById('invOverlay')?.classList.contains('open')) invRenderPerdidas();
+  renderMonthTable(); // la columna de retiros convierte con estos mismos cambios
 }
 function invFmtEur(n) {
   if (isNaN(n)||n===null||n===undefined) n=0;
@@ -4906,12 +5118,15 @@ function openInversiones() {
   const _invLblEl = document.getElementById('invLastUpdated');
   const _invLblPrev = _invLblEl.textContent;
   _invLblEl.textContent = 'Sincronizando…';
+  invRenderPerdidas(); // pintar lo que hay en memoria: el HTML puede ser aún el de otra cuenta o el de datos ya eliminados
   // Si la carga no actualiza la etiqueta (sin fila aún, error o guardado en curso), no dejarla en "Sincronizando…"
   const _invLblRestore = () => { if(_invLblEl.textContent === 'Sincronizando…') _invLblEl.textContent = _invLblPrev; };
   invLoadFromSupabase().then(ok => {
     _invLblRestore();
     invRenderPerdidas();
+    renderMonthTable(); renderCalendar(); // la columna y el botón de retiros usan estos mismos datos
     invEnsureFx();
+    if(currentUser && _cachedToken && !_invReady()) showToast('⚠️ No se pudieron cargar tus Pérdidas/Ganancias', 'err');
   }).catch(() => {
     _invLblRestore();
     invRenderPerdidas();
@@ -4936,7 +5151,7 @@ function invRenderPerdidas() {
   const G = invFilter ? invGanancias.filter(x => _catLbl(invGcats, x.cat) === invFilter) : invGanancias;
   const fb = document.getElementById('invFilterBar');
   const _chip = f => `<button type="button" class="inv-filter-chip${f.k===invFilter?' active':''}" aria-pressed="${f.k===invFilter?'true':'false'}" data-k="${invEsc(f.k)}" onclick="invSetFilter(this.dataset.k)">${invEsc(f.label)}</button>`;
-  if (fb) fb.innerHTML = _avail.length < 2 ? '' : `<div class="inv-fb-row inv-fb-all">${_chip({ k:'', label:'Todo' })}</div><div class="inv-fb-row inv-fb-cats">${_avail.map(_chip).join('')}</div>`;
+  if (fb) fb.innerHTML = _avail.length < 2 && !invFilter ? '' : `<div class="inv-fb-row inv-fb-all">${_chip({ k:'', label:'Todo' })}</div><div class="inv-fb-row inv-fb-cats">${_avail.map(_chip).join('')}</div>`;
 
   const totalP = P.reduce((s,p) => s+invPVal(p), 0);
   const totalG = G.reduce((s,g) => s+invGVal(g), 0);
@@ -5031,7 +5246,7 @@ function invNiceStep(range) {
   const raw = range / 4, mag = Math.pow(10, Math.floor(Math.log10(raw || 1))), n = raw / mag;
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * mag;
 }
-function invFmtShort(v) { const a = Math.abs(v); return (v < 0 ? '-' : '') + (a >= 1000 ? (a/1000).toFixed(a >= 10000 ? 0 : 1).replace('.', ',') + 'k' : Math.round(a)) + (invCur === 'USD' ? ' $' : ' €'); }
+function invFmtShort(v) { const a = Math.abs(v); return (v < 0 ? '-' : '') + (a >= 1000 ? (a/1000).toFixed(a >= 10000 ? 0 : 1).replace('.', ',') + 'k' : a < 10 ? String(Math.round(a*100)/100).replace('.', ',') : Math.round(a)) + (invCur === 'USD' ? ' $' : ' €'); }
 function invSigned(v) { return (v > 0 ? '+' : '') + invFmt(v); }
 // Color estable por nombre (empresa o categoría)
 function invColorFor(name, names) { const i = names.indexOf(String(name).trim().toLowerCase()); return INV_PALETTE[(i < 0 ? 0 : i) % INV_PALETTE.length]; }
@@ -5252,7 +5467,7 @@ function invRenderOverview(wrap) {
   const legend = (key, total) => rows.filter(r => r[key] > 0).map(r => `<span><i style="background:${invColorFor(r.label, names)};"></i>${invEsc(r.label)} <b>${Math.round(r[key]/total*100)}%</b></span>`).join('');
   const body = rows.map(r => {
     const rec = r.gasto > 0 ? r.ganado / r.gasto * 100 : null;
-    const click = r.k ? `data-k="${invEsc(r.k)}" onclick="invSetFilter(this.dataset.k)" role="button" tabindex="0" onkeydown="if(event.key==='Enter')invSetFilter(this.dataset.k)"` : '';
+    const click = r.k ? `data-k="${invEsc(r.k)}" onclick="invSetFilter(this.dataset.k)" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();invSetFilter(this.dataset.k);}"` : '';
     return `<div class="inv-ov-row${r.k ? ' clickable' : ''}" ${click}>
       <div class="inv-co-id"><i style="background:${invColorFor(r.label, names)};"></i><div style="min-width:0;"><div class="inv-co-name">${invEsc(r.label)}</div><div class="inv-co-meta">${[r.nP ? r.nP+' pérdida'+(r.nP>1?'s':'') : '', r.nG ? r.nG+' ganancia'+(r.nG>1?'s':'') : ''].filter(Boolean).join(' · ')}</div></div></div>
       <div class="inv-ov-num r">${r.gasto ? '−'+invFmt(r.gasto) : '—'}</div>
@@ -5459,6 +5674,9 @@ function invPopulatePCatSelect(sel) {
 // `amount` (el importe de la pérdida) está en la moneda de la pérdida: solo cuentan aquí los pagos hechos en esa moneda.
 // Los pagos en la otra moneda se guardan con su importe exacto y se suman aparte (invPVal), sin conversión fija.
 function invPagosSum(item) { const c = invCurOfP(item); return Math.round((Array.isArray(item.pagos) ? item.pagos : []).filter(x => invPagoCur(item, x) === c).reduce((s,x) => s+(x.amount||0), 0)*100)/100; }
+// `amount` solo incluye los pagos hechos en la moneda de la pérdida. Si al cambiar de categoría cambia esa moneda, hay que
+// sacar del importe los pagos que pasan a contarse aparte (y meter los que ahora sí le corresponden) o se sumarían dos veces.
+function invFixAmountCur(item, oldCur, oldSum) { if (invCurOfP(item) !== oldCur) item.amount = Math.max(0, Math.round(((item.amount||0) - oldSum + invPagosSum(item))*100)/100); }
 function invPagosOtherSum(item) { const c = invCurOfP(item); return Math.round((Array.isArray(item.pagos) ? item.pagos : []).filter(x => invPagoCur(item, x) !== c).reduce((s,x) => s+(x.amount||0), 0)*100)/100; }
 function invCurSelectHtml(id, sel, label) { return `<select id="${id}" class="inv-pago-cur" aria-label="${label}"><option value="USD"${sel==='USD'?' selected':''}>$</option><option value="EUR"${sel==='EUR'?' selected':''}>€</option></select>`; }
 function invTodayStr() { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
@@ -5491,20 +5709,24 @@ function invUpdatePAmountLbl() {
   document.getElementById('invPAmountLbl').textContent = usd ? 'Importe ($)' : 'Importe (€)';
 }
 function invClosePerdidasModal() { document.getElementById('invPerdidasModal').classList.remove('open'); }
-function invSavePerdida() { _invTakeSnapshot();
+function invSavePerdida() {
   const name = document.getElementById('invPName').value.trim();
   if (!name) { document.getElementById('invPName').focus(); return; }
   const amount = parseFloat(document.getElementById('invPAmount').value)||0;
+  if (amount < 0) { showToast('⚠️ El importe de una pérdida se escribe en positivo', 'err'); document.getElementById('invPAmount').focus(); return; } // en negativo se guardaba, pero contaba como 0
   const cat = document.getElementById('invPCat').value;
   const prevItem = invPEditingId !== null ? invPerdidas.find(p => p.id === invPEditingId) : null;
+  if (invPEditingId !== null && !prevItem) { invClosePerdidasModal(); showToast('⚠️ Esta pérdida ya no existe — cambio no guardado', 'err'); return; } // eliminada en otro dispositivo o revertida con el modal abierto
   if (prevItem && Array.isArray(prevItem.pagos) && amount < invPagosSum(prevItem) - 0.001) {
     showToast('⚠️ El total no puede ser menor que la suma de sus pagos ('+invFmtMoney(invPagosSum(prevItem), invCurOfP(prevItem))+')','err');
     document.getElementById('invPAmount').focus(); return;
   }
+  _invTakeSnapshot(); // tras las validaciones: si no se guarda nada, no debe pisar el snapshot de un guardado en curso
   // Conservar el historial de pagos al editar; una pérdida nueva de Trading guarda su importe como pago de hoy
   const _isTradingCat = (invPcats.find(c => c.id === cat)?.label || '').trim().toLowerCase() === 'trading';
   const item = prevItem ? { ...prevItem, name, amount, cat }
-    : { id: invPNextId++, name, amount, cat, ...(_isTradingCat && amount > 0 ? { pagos: [{ id: invNewPagoId(), date: invTodayStr(), amount }] } : {}) };
+    : { id: invPNextId++, name, amount, cat, ...(_isTradingCat && amount > 0 ? { pagos: [{ id: invNewPagoId(), date: invTodayStr(), amount, cur: 'USD' }] } : {}) };
+  if (prevItem) invFixAmountCur(item, invCurOfP(prevItem), invPagosSum(prevItem));
   invPerdidas = invPEditingId !== null ? invPerdidas.map(p => p.id===invPEditingId ? item : p) : [...invPerdidas, item];
   invClosePerdidasModal(); invPersist();
 }
@@ -5757,7 +5979,8 @@ function invUpdateGananciaPreview() {
   if (mul>1&&amt>0) { document.getElementById('invGPreview').textContent=invFmtMoney(amt*mul, gc); row.style.display='block'; }
   else { row.style.display='none'; }
 }
-function invSaveGanancia() { _invTakeSnapshot();
+function invSaveGanancia() {
+  if (invGEditingId !== null && !invGanancias.some(x => x.id === invGEditingId)) { invCloseGananciaModal(); showToast('⚠️ Esta ganancia ya no existe — cambio no guardado', 'err'); return; } // ver invSavePerdida
   let name;
   if (invIsRetiroCat(document.getElementById('invGCat').value)) {
     const _sel = document.getElementById('invGEmpresa').value;
@@ -5767,11 +5990,13 @@ function invSaveGanancia() { _invTakeSnapshot();
       const _same = invEmpresas().find(e => e.toLowerCase() === name.toLowerCase()); if (_same) name = _same; // misma empresa con otras mayúsculas
     } else name = _sel;
     if (!name) { document.getElementById('invGEmpresa').focus(); return; }
+    _invTakeSnapshot(); // tras las validaciones (ver invSavePerdida)
     const _rc = invGcats.find(x => x.id === INV_RETIRO_CAT);
     if (_rc && Array.isArray(_rc.ocultas)) _rc.ocultas = _rc.ocultas.filter(n => n.toLowerCase() !== name.toLowerCase());
   } else {
     name = document.getElementById('invGName').value.trim();
     if (!name) { document.getElementById('invGName').focus(); return; }
+    _invTakeSnapshot();
   }
   const baseAmount = parseFloat(document.getElementById('invGAmount').value)||0;
   const multiplier = parseInt(document.getElementById('invGMultiplier').value)||1;
@@ -5842,10 +6067,12 @@ function invRemovePCatRow(i) {
   invRenderPCatList();
 }
 function invSavePCats() { _invTakeSnapshot();
+  const _before = new Map(invPerdidas.map(p => [p.id, [invCurOfP(p), invPagosSum(p)]]));
   invPcats = invPcatDraft.filter(c=>c.label.trim());
   invGcats = invGcatDraft.filter(c=>c.label.trim());
   const validP = new Set(invPcats.map(c=>c.id));
   invPerdidas = invPerdidas.map(p=>validP.has(p.cat)?p:{...p,cat:invPcats[0]?.id||''});
+  invPerdidas = invPerdidas.map(p => { const q = {...p}; invFixAmountCur(q, ..._before.get(p.id)); return q; });
   const validG = new Set(invGcats.map(c=>c.id));
   invGanancias = invGanancias.map(g=>validG.has(g.cat)?g:{...g,cat:invGcats[0]?.id||''});
   invClosePCatModal(); invPersist();
@@ -6174,7 +6401,7 @@ document.addEventListener('keydown', e => {
 // ANALISIS[pk] = { status:'progress'|'done', total, updated, answers:{ [day_key]: { c:'buen'|'mal', m:[motivos], r:resultado } } }
 // Se guarda en profiles.analisis (JSON) y una copia en este dispositivo (localStorage).
 const AN_OPTS = {
-  sl: { buen:{ label:'Buen SL', m:['SL estadístico','SL según mi BIAS'] }, mal:{ label:'Mal SL', m:['FOMO','Revange Trading','Mala estructura','Fuera del buen horario','He acortado SL'] } },
+  sl: { buen:{ label:'Buen SL', m:['SL estadístico','SL según mi BIAS'] }, mal:{ label:'Mal SL', m:['FOMO','Revange Trading','Mala estructura/Descorrelación con SP','Fuera del buen horario','He acortado SL'] } },
   be: { buen:{ label:'Buen BE', m:['Está en un FVG condicional','SMT en contra','Ha llegado a mi DOL'] }, mal:{ label:'Mal BE', m:['Demasiado rápido','He alargado TP'] } },
   tp: { buen:{ label:'Buen TP', m:['Cumple con mi estrategia'] }, mal:{ label:'Mal TP', m:['No era buen trade'] } }
 };
@@ -6191,27 +6418,43 @@ function _anLsKey(){ return currentUser ? 'tj_analisis_' + currentUser.id : 'tj_
 function _anReadLs(){ try { const o = JSON.parse(localStorage.getItem(_anLsKey()) || '{}'); return (o && typeof o === 'object') ? o : {}; } catch(_) { return {}; } }
 function _anWriteLs(){ try { localStorage.setItem(_anLsKey(), JSON.stringify(ANALISIS)); } catch(_) {} }
 function _anParse(v){ try { const o = v ? JSON.parse(v) : null; return (o && typeof o === 'object') ? o : null; } catch(_) { return null; } }
+// Marca "hay cambios en este dispositivo que no llegaron a la nube": mientras exista, la copia local manda y se vuelve a subir
+function _pendSet(key, on){ try { if(on) localStorage.setItem(key + '_pend', '1'); else localStorage.removeItem(key + '_pend'); } catch(_) {} }
+function _pendGet(key){ try { return localStorage.getItem(key + '_pend') === '1'; } catch(_) { return false; } }
+// Marca "la copia de este dispositivo ya estuvo en la nube": si después la nube aparece vacía es que se eliminó desde otro dispositivo
+// y la copia local debe descartarse. Sin la marca (p. ej. la columna no existía al guardar) la copia local se conserva.
+function _cloudSet(key, on){ try { if(on) localStorage.setItem(key + '_cloud', '1'); else localStorage.removeItem(key + '_cloud'); } catch(_) {} }
+function _cloudGet(key){ try { return localStorage.getItem(key + '_cloud') === '1'; } catch(_) { return false; } }
 // Llamado desde loadProfile con la fila de profiles
 function _anFromProfile(data){
   if(!data || !currentUser) return;
-  if(Object.prototype.hasOwnProperty.call(data, 'analisis')) { _anHasCol = true; ANALISIS = _anParse(data.analisis) || _anReadLs(); }
+  if(Object.prototype.hasOwnProperty.call(data, 'analisis') && _pendGet(_anLsKey())) { _anHasCol = true; ANALISIS = _anReadLs(); _anLoadedKey = _anLsKey(); _anSave(); return; }
+  if(Object.prototype.hasOwnProperty.call(data, 'analisis')) {
+    _anHasCol = true;
+    const _gone = !data.analisis && _cloudGet(_anLsKey());
+    ANALISIS = _gone ? {} : (_anParse(data.analisis) || _anReadLs());
+    if(_gone) _cloudSet(_anLsKey(), false); else if(data.analisis) _cloudSet(_anLsKey(), true);
+  }
   else { _anHasCol = false; ANALISIS = _anReadLs(); }
   _anLoadedKey = _anLsKey(); _anWriteLs();
 }
 // Al abrir: traer la versión de la nube (por si se analizó desde otro dispositivo)
 async function _anRefresh(){
   await _anSaveChain.catch(()=>{});
+  if(currentUser && _pendGet(_anLsKey())) { ANALISIS = _anReadLs(); _anLoadedKey = _anLsKey(); _anSave(); return; }
   if(currentUser && _cachedToken) {
-    const uid = currentUser.id;
+    const uid = currentUser.id, _chain = _anSaveChain;
     const rows = await _jFetchGet(`/rest/v1/profiles?id=eq.${uid}&select=analisis`);
     if(!currentUser || currentUser.id !== uid) return;
     if(Array.isArray(rows) && rows.length) {
       _anHasCol = true;
+      if(_anSaveChain !== _chain) return; // se guardó durante la lectura: la respuesta es anterior
       const o = _anParse(rows[0].analisis);
-      if(o) { ANALISIS = o; _anWriteLs(); } else if(_anLoadedKey !== _anLsKey()) ANALISIS = _anReadLs();
+      if(o) { ANALISIS = o; _anWriteLs(); _cloudSet(_anLsKey(), true); } else if(!rows[0].analisis && _cloudGet(_anLsKey())) { ANALISIS = {}; _anWriteLs(); _cloudSet(_anLsKey(), false); } else if(_anLoadedKey !== _anLsKey()) ANALISIS = _anReadLs();
       _anLoadedKey = _anLsKey(); return;
     }
     if(rows && rows._fetchError && /analisis/i.test(rows.body || '')) _anHasCol = false;
+    else if(rows && rows._fetchError && _anHasCol === null) return false; // nunca leído de la nube: guardar encima borraría los análisis que hay en ella
   }
   if(_anLoadedKey !== _anLsKey()) { ANALISIS = _anReadLs(); _anLoadedKey = _anLsKey(); }
 }
@@ -6226,23 +6469,25 @@ function _anPatch(value, uid){
 function _anSave(){
   _anWriteLs();
   if(_isGuest() || !currentUser || !_cachedToken || _anHasCol === false) return;
-  const uid = currentUser.id;
-  _anSaveChain = _anSaveChain.then(async () => {
+  const uid = currentUser.id, _anKey = _anLsKey();
+  _pendSet(_anKey, true); // pendiente hasta que la nube confirme: si se cierra la página antes, la copia local manda
+  const _p = _anSaveChain = _anSaveChain.then(async () => {
     if(!currentUser || currentUser.id !== uid || !_cachedToken) return;
     try {
       const r = await _anPatch(JSON.stringify(ANALISIS), uid);
-      if(r && r.ok) return;
+      if(r && r.ok) { _cloudSet(_anKey, true); if(_anSaveChain === _p) _pendSet(_anKey, false); return; } // con otro guardado en cola sigue pendiente
       const t = r ? await r.text().catch(()=>'') : '';
       if(/analisis/i.test(t)) {
-        _anHasCol = false;
+        _anHasCol = false; _pendSet(_anKey, false);
         if(!_anColWarned) { _anColWarned = true; showToast('⚠️ Falta la columna "analisis" en Supabase — el análisis se guarda solo en este dispositivo', 'err'); }
-      } else showToast('❌ Error al guardar el análisis en la nube', 'err');
-    } catch(_) { showToast('❌ Sin conexión — el análisis se guardó solo en este dispositivo', 'err'); }
+      } else { _pendSet(_anKey, true); showToast('❌ Error al guardar el análisis en la nube', 'err'); }
+    } catch(_) { _pendSet(_anKey, true); showToast('❌ Sin conexión — el análisis se guardó solo en este dispositivo', 'err'); }
   });
 }
 function _anReset(){ ANALISIS = {}; _anLoadedKey = null; _anHasCol = null; _an = null; _anRes = null; _anConfirmDone(false); closeAnalisis(); }
 function _anDeleteAll(){
   try { localStorage.removeItem(_anLsKey()); } catch(_) {}
+  _pendSet(_anLsKey(), false); _cloudSet(_anLsKey(), false);
   ANALISIS = {}; _an = null; _anRes = null; closeAnalisis();
   if(currentUser && _cachedToken && _anHasCol !== false) {
     const uid = currentUser.id;
@@ -6285,7 +6530,7 @@ function _anNorm(e){
 async function _anLoadTrades(pk){
   await flushPendingSaves().catch(()=>{});
   const y = _anYearOf(pk); let src;
-  if(y === YEAR) src = journal;
+  if(y === YEAR && _journalReady()) src = journal;
   else if(_isGuest()) src = _guestLoadJournal(y);
   else if(currentUser && _cachedToken) {
     const rows = await _jFetchGet(`/rest/v1/journal_entries?user_id=eq.${currentUser.id}&year=eq.${y}&select=*`);
@@ -6311,7 +6556,7 @@ async function openAnalisis(){
   _anView = 'menu'; _an = null; _anRes = null;
   document.getElementById('anOverlay').classList.add('open');
   _anRenderMenu(true);
-  await _anRefresh();
+  if(await _anRefresh() === false) { if(_anView === 'menu') closeAnalisis(); showToast('⚠️ No se pudo cargar tu análisis — inténtalo de nuevo', 'err'); return; }
   if(_anView === 'menu' && document.getElementById('anOverlay').classList.contains('open')) _anRenderMenu();
 }
 function closeAnalisis(){ const ov = document.getElementById('anOverlay'); if(ov) ov.classList.remove('open'); _an = null; }
@@ -6359,7 +6604,7 @@ function _anRenderMenu(loading){
     <div class="an-pick"><button type="button" aria-label="Año anterior" onclick="anYear(-1)" ${dis}>‹</button><span>${_anYear}</span><button type="button" aria-label="Año siguiente" onclick="anYear(1)" ${dis}>›</button></div>
     <div class="an-sec">${loading ? 'Cargando…' : 'Selecciona mes'}</div>
     <div class="an-months">${months}</div>
-    <button type="button" class="edit-cond-btn" style="align-self:center;font-size:11px;padding:6px 12px;" onclick="anOpenMotivos()">✏ Editar mis motivos de calificación</button>
+    <button type="button" class="edit-cond-btn" style="align-self:center;font-size:11px;padding:6px 12px;" onclick="anOpenMotivos()" ${dis}>✏ Editar mis motivos de calificación</button>
     ${prog.length ? `<div class="an-sec">A medias</div>${prog.map(k => `<div class="an-item"><div class="an-it-t">${escHtml(_anLabel(k))}<div class="an-it-s">${cnt(k)} de ${ANALISIS[k].total || '?'} trades analizados</div></div><button type="button" onclick="anResume('${k}')">Retomar análisis de ${escHtml(_anLabel(k))}</button></div>`).join('')}` : ''}
     ${done.length ? `<div class="an-sec">Análisis guardados</div>${done.map(k => `<div class="an-item"><div class="an-it-t">${escHtml(_anLabel(k))}<div class="an-it-s">${cnt(k)} trades analizados</div></div><button type="button" onclick="anViewResults('${k}')">Ver resultados</button></div>`).join('')}` : ''}`;
 }
@@ -6416,7 +6661,7 @@ function _anRenderTrade(){
         <div><b>PUNTUACIÓN</b><span>${escHtml(score || '—')}</span></div>
       </div>
       ${conds.length ? `<div><div class="an-lbl">CONDICIONES</div><div class="an-tags">${conds.map(c => `<span class="fj-cond-chip">${escHtml(c)}</span>`).join('')}</div></div>` : ''}
-      ${img ? `<div><div class="an-lbl">IMAGEN</div><img class="an-img" src="${escHtml(img)}" alt="Gráfico del trade" onclick="anOpenImg()"/></div>` : ''}
+      ${img ? `<div><div class="an-lbl">IMAGEN</div><img class="an-img" src="${escHtml(img)}" alt="Gráfico del trade" role="button" tabindex="0" aria-label="Ampliar gráfico del trade" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.click();}" onclick="anOpenImg()"/></div>` : ''}
       <div><div class="an-lbl">NOTAS</div><div class="an-notes">${e.notas && e.notas.trim() ? escHtml(e.notas) : '<span style="color:#555;">Sin notas</span>'}</div></div>
     </div>
     <div class="an-card" id="anQ"></div>
@@ -6642,6 +6887,8 @@ const RG_COLORS = ['#4caf50','#2196f3','#ffa000','#e53935','#9c6bff','#2dd4bf','
 let _rgPalOpen = -1; // filtro cuyo panel de colores está abierto
 const RG_NONE = '#9a9a9a'; // filtro "sin color" (color: null)
 let REGLAS = { cats: [], items: [] }, _rgEditing = false, _rgDraft = null, _rgFilter = '', _rgLoadedKey = null, _rgNoTable = false, _rgWarned = false, _rgSaveChain = Promise.resolve();
+let _rgLoading = 0; // lecturas de la nube en curso
+let _rgCloudKey = null; // clave del usuario cuyas reglas ya se leyeron de la nube
 function _rgLsKey(){ return currentUser ? 'tj_reglas_' + currentUser.id : 'tj_guest_reglas_v1'; }
 function _rgNorm(o){
   if(Array.isArray(o)) return { cats: [], items: o.filter(x => typeof x === 'string' && x.trim()).map(t => ({ t, c: null })) };
@@ -6663,14 +6910,18 @@ async function openReglas(){
   document.getElementById('reglasModal').classList.add('open');
   _rgRender();
   await _rgSaveChain.catch(()=>{});
+  if(currentUser && _pendGet(_rgLsKey())) { _rgUpload(); return; } // cambios que solo están en este dispositivo: subirlos, no pisarlos con la versión de la nube
   if(currentUser && _cachedToken && !_isGuest()) {
-    const uid = currentUser.id;
+    const uid = currentUser.id, _chain = _rgSaveChain;
+    _rgLoading++;
     const rows = await _jFetchGet(`/rest/v1/reglas?user_id=eq.${uid}&select=contenido&limit=1`);
+    _rgLoading--;
     if(!currentUser || currentUser.id !== uid) return;
     if(Array.isArray(rows)) {
-      _rgNoTable = false;
-      const a = rows.length ? _rgParse(rows[0].contenido) : null;
-      if(a) { REGLAS = a; _rgWriteLs(); }
+      _rgNoTable = false; _rgCloudKey = _rgLsKey();
+      const a = (rows.length && _rgSaveChain === _chain) ? _rgParse(rows[0].contenido) : null; // si se guardó durante la lectura, la respuesta es anterior
+      if(a) { REGLAS = a; _rgWriteLs(); _cloudSet(_rgLsKey(), true); }
+      else if(_rgSaveChain === _chain && !(rows.length && rows[0].contenido) && _cloudGet(_rgLsKey())) { REGLAS = { cats: [], items: [] }; _rgWriteLs(); _cloudSet(_rgLsKey(), false); } // eliminadas desde otro dispositivo
       if(!_rgEditing && document.getElementById('reglasModal').classList.contains('open')) _rgRender();
     } else if(rows && rows._fetchError && (rows.status === 404 || /reglas/i.test(rows.body || ''))) _rgWarnTable();
   }
@@ -6678,6 +6929,10 @@ async function openReglas(){
 function closeReglas(){ const m = document.getElementById('reglasModal'); if(m) m.classList.remove('open'); _rgEditing = false; _rgDraft = null; }
 function reglasSetFilter(id){ _rgFilter = id || ''; _rgRender(); }
 function reglasEdit(){
+  if(_rgLoading) { showToast('⚠️ Tus reglas aún se están cargando — inténtalo de nuevo', 'err'); return; } // el borrador saldría de la copia antigua y al guardar borraría lo añadido en otro dispositivo
+  if(currentUser && _cachedToken && !_rgNoTable && _rgCloudKey !== _rgLsKey() && !_pendGet(_rgLsKey())) { // guardar sube la lista completa: sin haber leído la de la nube, la borraría
+    showToast('⚠️ Tus reglas aún no se han cargado — inténtalo de nuevo', 'err'); openReglas(); return;
+  }
   _rgDraft = JSON.parse(JSON.stringify(REGLAS));
   if(!_rgDraft.items.length) _rgDraft.items.push({ t: '', c: _rgFilter || null });
   _rgEditing = true; _rgPalOpen = -1; _rgRender();
@@ -6785,8 +7040,13 @@ function saveReglas(){
   REGLAS = { cats, items: _rgDraft.items.map(x => ({ t: x.t.trim(), c: ids.has(x.c) ? x.c : null })).filter(x => x.t) };
   _rgEditing = false; _rgDraft = null; _rgWriteLs(); _rgRender();
   if(_isGuest() || !currentUser || !_cachedToken) { showToast('💾 Reglas guardadas', 'ok'); return; }
-  const uid = currentUser.id;
-  _rgSaveChain = _rgSaveChain.then(async () => {
+  _rgUpload();
+}
+function _rgUpload(){
+  if(!currentUser || !_cachedToken) return;
+  const uid = currentUser.id, _rgKey = _rgLsKey();
+  _pendSet(_rgKey, true); // pendiente hasta que la nube confirme (ver _anSave)
+  const _p = _rgSaveChain = _rgSaveChain.then(async () => {
     if(!currentUser || currentUser.id !== uid || !_cachedToken) return;
     try {
       const r = await _sbFetch(SUPABASE_URL + '/rest/v1/reglas?on_conflict=user_id', {
@@ -6794,15 +7054,16 @@ function saveReglas(){
         headers:{ 'apikey':SUPABASE_KEY, 'Authorization':'Bearer ' + _cachedToken, 'Content-Type':'application/json', 'Prefer':'resolution=merge-duplicates,return=minimal' },
         body: JSON.stringify([{ user_id: uid, contenido: JSON.stringify({ v: 2, ...REGLAS }), updated_at: new Date().toISOString() }])
       });
-      if(r && r.ok) { _rgNoTable = false; showToast('☁️ Reglas guardadas', 'ok'); return; }
+      if(r && r.ok) { _rgNoTable = false; _rgCloudKey = _rgKey; _cloudSet(_rgKey, true); if(_rgSaveChain === _p) _pendSet(_rgKey, false); showToast('☁️ Reglas guardadas', 'ok'); return; }
       const t = r ? await r.text().catch(()=>'') : '';
-      if((r && r.status === 404) || /reglas/i.test(t)) _rgWarnTable(); else showToast('❌ Error al guardar las reglas', 'err');
-    } catch(_) { showToast('❌ Sin conexión — las reglas se guardaron solo en este dispositivo', 'err'); }
+      if((r && r.status === 404) || /reglas/i.test(t)) { _pendSet(_rgKey, false); _rgWarnTable(); } else { _pendSet(_rgKey, true); showToast('❌ Error al guardar las reglas', 'err'); }
+    } catch(_) { _pendSet(_rgKey, true); showToast('❌ Sin conexión — las reglas se guardaron solo en este dispositivo', 'err'); }
   });
 }
-function _rgReset(){ REGLAS = { cats: [], items: [] }; _rgLoadedKey = null; _rgNoTable = false; _rgFilter = ''; closeReglas(); }
+function _rgReset(){ _rgCloudKey = null; REGLAS = { cats: [], items: [] }; _rgLoadedKey = null; _rgNoTable = false; _rgFilter = ''; closeReglas(); }
 function _rgDeleteAll(){
   try { localStorage.removeItem(_rgLsKey()); } catch(_) {}
+  _pendSet(_rgLsKey(), false); _cloudSet(_rgLsKey(), false);
   REGLAS = { cats: [], items: [] }; _rgFilter = ''; closeReglas();
   if(currentUser && _cachedToken) { const uid = currentUser.id; _rgSaveChain = _rgSaveChain.then(() => (currentUser && currentUser.id === uid && _cachedToken) ? _jFetch('DELETE', `/rest/v1/reglas?user_id=eq.${uid}`).catch(()=>{}) : null); }
 }
