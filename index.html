@@ -2278,11 +2278,13 @@ function showProfStats(mode) {
     if(currentUser && _cachedToken) {
       (async () => {
         try {
-          const res = await _sbFetch(SUPABASE_URL + `/rest/v1/journal_entries?user_id=eq.${currentUser.id}&select=resultado,pnl`, {
+          const _uid = currentUser.id;
+          const res = await _sbFetch(SUPABASE_URL + `/rest/v1/journal_entries?user_id=eq.${_uid}&select=resultado,pnl`, {
             headers: { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + _cachedToken }
           });
           if(!res.ok) return;
           const rows = await res.json();
+          if(!currentUser || currentUser.id !== _uid) return; // sesión cerrada o usuario distinto durante la petición
           let tp=0,sl=0,be=0,pnl=0;
           rows.forEach(e=>{ if(e.resultado==='tp')tp++; else if(e.resultado==='sl')sl++; else if(e.resultado==='be')be++; if(e.pnl&&e.resultado&&e.resultado!=='nt')pnl+=parseFloat(e.pnl)||0; });
           // Solo aplicar si el botón "Totales" sigue activo
@@ -2531,9 +2533,11 @@ function renderGallery(){
       if(empty){ empty.textContent='⏳ Cargando imágenes…'; empty.style.display='block'; }
       const _reqGalleryYear = galleryYear;
       const _reqGalleryMonth = galleryMonth;
+      const _reqUid = currentUser.id;
       _updateGalleryFooterFromSrc({}, _reqGalleryYear, _reqGalleryMonth+1); // no mostrar WR/mejor/peor del mes anterior mientras carga o si falla
       Promise.resolve(_delPending).then(() => _jFetchGet(`/rest/v1/journal_entries?user_id=eq.${currentUser.id}&year=eq.${_reqGalleryYear}&select=*`))
         .then(data => {
+          if(!currentUser || currentUser.id !== _reqUid) return; // sesión cerrada o usuario distinto durante la carga: no pintar imágenes de la cuenta anterior
           if(!data || data._fetchError) {
             if(galleryYear !== _reqGalleryYear || galleryMonth !== _reqGalleryMonth) return; // respuesta obsoleta
             if(!document.getElementById('fjOverlay').classList.contains('open') && document.getElementById('lightboxOverlay').style.display==='none') lightboxItems = [];
@@ -4205,9 +4209,10 @@ async function _exportCollectJournal(){
   const all={};
   if(currentUser && _cachedToken){
     await flushPendingSaves().catch(()=>{});
-    const PAGE=1000;
+    const PAGE=1000, _uid=currentUser?currentUser.id:null;
     for(let off=0; ; off+=PAGE){
-      const rows=await _jFetchGet(`/rest/v1/journal_entries?user_id=eq.${currentUser.id}&select=*&order=year.asc,month.asc,day_key.asc&limit=${PAGE}&offset=${off}`);
+      const rows=await _jFetchGet(`/rest/v1/journal_entries?user_id=eq.${_uid}&select=*&order=year.asc,month.asc,day_key.asc&limit=${PAGE}&offset=${off}`);
+      if(!currentUser || currentUser.id!==_uid) throw new Error('la sesión se cerró durante la lectura');
       if(!rows || rows._fetchError) throw new Error('No se pudieron leer los datos ('+(rows&&rows.status||'sin conexión')+')');
       rows.forEach(r=>{ all[r.day_key]=_exportNormEntry(r); });
       if(rows.length<PAGE) break;
@@ -4269,7 +4274,7 @@ let _exportBusy=false;
 async function exportData(format){
   if(_exportBusy) return;
   if(!currentUser && !_isGuest()){ showToast('⚠️ No hay datos que exportar','err'); return; }
-  _exportBusy=true; let _imgFallos=0;
+  _exportBusy=true; let _imgFallos=0; const _expUid=currentUser?currentUser.id:null;
   const btn=document.getElementById('exportBtn'); const prevTxt=btn?btn.textContent:'';
   if(btn) btn.textContent='⏳ Preparando exportación…';
   try{
@@ -4300,6 +4305,7 @@ async function exportData(format){
       const urls={}; keys.forEach(k=>{ if(all[k].img_url) urls[k]=all[k].img_url; });
       if(userProfile && userProfile.avatar_url) urls.__perfil=userProfile.avatar_url;
       const imgs=await _exportImages(urls); _imgFallos=imgs.fallos;
+      if((currentUser?currentUser.id:null)!==_expUid) throw new Error('la sesión se cerró durante la exportación'); // condiciones, reglas y Pérdidas/Ganancias en memoria ya no son las de esa cuenta: la copia saldría incompleta
       const { __perfil:fotoPerfil=null, ...imagenes }=imgs.out;
       const data={
         app:'Trading Journal', version:2, exportado:new Date().toISOString(),
@@ -6633,8 +6639,9 @@ async function _anLoadTrades(pk){
   if(y === YEAR && _journalReady()) src = journal;
   else if(_isGuest()) src = _guestLoadJournal(y);
   else if(currentUser && _cachedToken) {
-    const rows = await _jFetchGet(`/rest/v1/journal_entries?user_id=eq.${currentUser.id}&year=eq.${y}&select=*`);
-    if(!Array.isArray(rows)) return null;
+    const _uid = currentUser.id;
+    const rows = await _jFetchGet(`/rest/v1/journal_entries?user_id=eq.${_uid}&year=eq.${y}&select=*`);
+    if(!Array.isArray(rows) || !currentUser || currentUser.id !== _uid) return null; // error, o sesión cerrada / usuario distinto durante la carga
     src = {}; rows.forEach(e => { src[e.day_key] = _anNorm(e); });
   } else src = {};
   const mm = pk[0] === 'm' ? parseInt(pk.split('-')[1]) : null;
@@ -6710,7 +6717,7 @@ function _anRenderMenu(loading){
     return `<button type="button" class="an-mb${st ? ' ' + st : ''}${isNow ? ' now' : ''}" aria-label="${lbl}" onclick="anPickMonth(${i + 1})" ${dis}>${nm}${sub ? `<small>${sub}</small>` : ''}</button>`;
   }).join('');
   document.getElementById('anBody').innerHTML = `
-    <div class="an-pick"><button type="button" aria-label="Año anterior" onclick="anYear(-1)" ${dis}>‹</button><span>${_anYear}</span><button type="button" aria-label="Año siguiente" onclick="anYear(1)" ${dis}>›</button></div>
+    <div class="an-pick"><button type="button" aria-label="Año anterior" onclick="anYear(-1)" ${dis}>‹</button><span${_anYear === TODAY_YEAR ? ' style="color:#4caf50;"' : ''}>${_anYear}</span><button type="button" aria-label="Año siguiente" onclick="anYear(1)" ${dis}>›</button></div>
     <div class="an-sec">${loading ? 'Cargando…' : 'Selecciona mes'}</div>
     <div class="an-months">${months}</div>
     <button type="button" class="edit-cond-btn" style="align-self:center;font-size:11px;padding:6px 12px;" onclick="anOpenMotivos()" ${dis}>✏ Editar mis motivos de calificación</button>
